@@ -20,6 +20,7 @@ import dev.sectile.network.protocol.ProtocolPacketTable
 import dev.sectile.network.protocol.asset.inbound.RequestAssetsPacket
 import dev.sectile.network.protocol.player.inbound.SetupFinalizePacket
 import java.time.Duration
+import kotlin.arrayOf
 
 /**
  * PRE_LOGIN stage.
@@ -51,7 +52,7 @@ internal object PreLoginStage : Stage {
     /** The session stages have no deadline of their own: the play timeout is used. */
     override val timeout: Duration? = null
 
-    override val entrySteps: List<StageEntryStep> = listOf(
+    override val entrySteps = arrayOf(
         SessionStartStep,
         LoginNotifyStep,
         WorldSettingsStep,
@@ -59,8 +60,8 @@ internal object PreLoginStage : Stage {
     )
 
     override fun register(storage: PacketHandlerStorage, environment: StageEnvironment) {
-        val assetSteps = listOf<StagePacketStep<RequestAssetsPacket>>(AssetDeliveryStep)
-        val finalizeSteps = listOf<StagePacketStep<SetupFinalizePacket>>(SetupFinalizeStep)
+        val assetSteps = arrayOf<StagePacketStep<RequestAssetsPacket>>(AssetDeliveryStep)
+        val finalizeSteps = arrayOf<StagePacketStep<SetupFinalizePacket>>(SetupFinalizeStep)
 
         storage.on(ProtocolPacketTable.REQUEST_ASSETS, ::RequestAssetsPacket) { connection, packet ->
             val context = StageContext.of(connection, environment)

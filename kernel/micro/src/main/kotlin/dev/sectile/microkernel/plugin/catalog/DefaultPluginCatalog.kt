@@ -40,7 +40,7 @@ internal class DefaultPluginCatalog : PluginCatalog {
     fun entry(id: PluginId): PluginEntry? = plugins[id]
     fun entries(): List<PluginEntry> = plugins.values.toList()
 
-    override operator fun get(id: PluginId): PluginSnapshot? = entry(id)?.snapshot()
+    override operator fun get(id: PluginId): PluginSnapshot? = plugins[id]?.snapshot()
 
     override fun getFromCurrentScope(): PluginSnapshot? {
         val loader = Thread.currentThread().contextClassLoader

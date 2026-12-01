@@ -40,15 +40,28 @@ class NettyReadBuffer(
 
     override fun readVarString(maxLength: Int, field: String): String {
         val length = readLength(maxLength, field)
-        val bytes = readBytes(length)
-        return decodeUtf8(bytes, field)
+        if (length == 0) return ""
+        ensureReadable(length)
+        val start = buffer.readerIndex()
+        buffer.readerIndex(start + length)
+        if (!isWellFormedUtf8(buffer, start, length)) {
+            throw ProtocolFormatException("Malformed UTF-8 string in field '$field'")
+        }
+        return buffer.toString(start, length, Charsets.UTF_8)
     }
 
     override fun readVarAsciiString(maxLength: Int, field: String): String {
         val length = readLength(maxLength, field)
-        val bytes = readBytes(length)
-        if (!isValidAscii(bytes)) throw ProtocolFormatException("Invalid ASCII string in field '$field'")
-        return decodeAscii(bytes)
+        if (length == 0) return ""
+        ensureReadable(length)
+        val start = buffer.readerIndex()
+        buffer.readerIndex(start + length)
+        for (i in 0 until length) {
+            if (buffer.getByte(start + i) < 0) {
+                throw ProtocolFormatException("Invalid ASCII string in field '$field'")
+            }
+        }
+        return buffer.toString(start, length, Charsets.US_ASCII)
     }
 
     override fun readVarByteArray(maxLength: Int, field: String): ByteArray {
@@ -57,9 +70,41 @@ class NettyReadBuffer(
     }
 
     override fun readFixedAscii(length: Int): String {
-        val bytes = readBytes(length)
-        val end = bytes.indexOf(0).let { if (it < 0) bytes.size else it }
-        return decodeAscii(bytes.copyOf(end))
+        if (length == 0) return ""
+        ensureReadable(length)
+        val start = buffer.readerIndex()
+        buffer.readerIndex(start + length)
+
+        var end = length
+        var allAscii = true
+        for (i in 0 until length) {
+            val b = buffer.getByte(start + i)
+            if (b == 0.toByte()) {
+                end = i
+                break
+            }
+            if (b < 0) {
+                allAscii = false
+            }
+        }
+        if (end == 0) return ""
+        if (allAscii) {
+            return buffer.toString(start, end, Charsets.US_ASCII)
+        }
+        val chars = CharArray(end)
+        for (i in 0 until end) {
+            val b = buffer.getByte(start + i).toInt() and 0xFF
+            chars[i] = if (b <= 0x7F) b.toChar() else '?'
+        }
+        return String(chars)
+    }
+
+    private fun ensureReadable(length: Int) {
+        if (buffer.readableBytes() < length) {
+            throw IndexOutOfBoundsException(
+                "readerIndex(${buffer.readerIndex()}) + length($length) exceeds writerIndex(${buffer.writerIndex()})",
+            )
+        }
     }
 
     /** Decodes ASCII; out-of-range bytes become '?', as in .NET. */
@@ -75,6 +120,45 @@ class NettyReadBuffer(
     fun isValidAscii(bytes: ByteArray): Boolean {
         for (b in bytes) {
             if (b < 0) return false
+        }
+        return true
+    }
+
+    private fun isWellFormedUtf8(buf: ByteBuf, offset: Int, length: Int): Boolean {
+        var i = 0
+        while (i < length) {
+            val b0 = buf.getByte(offset + i).toInt() and 0xFF
+            if (b0 < 0x80) {
+                i++
+                continue
+            }
+            if (b0 !in 0xC2..0xF4) return false
+
+            val lower: Int
+            val upper: Int
+            val trail: Int
+            if (b0 < 0xE0) {
+                lower = 0x80
+                upper = 0xBF
+                trail = 1
+            } else if (b0 < 0xF0) {
+                lower = if (b0 == 0xE0) 0xA0 else 0x80
+                upper = if (b0 == 0xED) 0x9F else 0xBF
+                trail = 2
+            } else {
+                lower = if (b0 == 0xF0) 0x90 else 0x80
+                upper = if (b0 == 0xF4) 0x8F else 0xBF
+                trail = 3
+            }
+
+            if (i + trail >= length) return false
+            val b1 = buf.getByte(offset + i + 1).toInt() and 0xFF
+            if (b1 !in lower..upper) return false
+            for (k in 2..trail) {
+                val bk = buf.getByte(offset + i + k).toInt() and 0xFF
+                if (bk !in 0x80..0xBF) return false
+            }
+            i += trail + 1
         }
         return true
     }
@@ -126,17 +210,7 @@ class NettyReadBuffer(
         return String(bytes, Charsets.UTF_8)
     }
 
-    override fun readUUID(): UUID {
-        var mostSigBits = 0L
-        for (i in 0 until 8) {
-            mostSigBits = (mostSigBits shl 8) or (readUnsignedByte().toLong() and 0xFF)
-        }
-        var leastSigBits = 0L
-        for (i in 0 until 8) {
-            leastSigBits = (leastSigBits shl 8) or (readUnsignedByte().toLong() and 0xFF)
-        }
-        return UUID(mostSigBits, leastSigBits)
-    }
+    override fun readUUID(): UUID = UUID(buffer.readLong(), buffer.readLong())
 
     override fun readVarInt(): Int {
         var result = 0

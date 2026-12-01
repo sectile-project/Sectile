@@ -8,8 +8,8 @@ data class PluginMetadata(
     val id: PluginId,
     val version: Version,
     val description: String? = null,
-    val authors: Set<String> = emptySet(),
-    val dependencies: Collection<PluginDependency> = emptySet(),
+    val authors: Collection<String>,
+    val dependencies: Collection<PluginDependency>,
 ) {
     val requiredDependencies: Set<PluginDependency>
         get() = dependencies.filterTo(linkedSetOf()) { it.kind == DependencyKind.REQUIRED }

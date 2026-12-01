@@ -18,7 +18,7 @@ class KernelPluginConfig(
 
     class Selection(
         val mode: Mode,
-        val plugins: Collection<PluginFormat>,
+        val plugins: Array<PluginFormat>,
     ) {
         enum class Mode {
             ALL,

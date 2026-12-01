@@ -33,7 +33,7 @@ class LoggersLoader {
 
     fun load(configService: ConfigService): Logger {
         val consoleConfig = loadConsoleConfig(configService)
-        val section = configService.createIfAbsentAndLoad("logger.yml")
+        val section = configService.createIfAbsentAndLoad("logger")
 
         if (!section.getBoolean("enable", true)) {
             createConsole(consoleConfig)

@@ -1,21 +1,18 @@
 package dev.sectile.kernel.plugin.library
 
 class LibrariesRequest {
-    private val repositories = linkedSetOf<Repository>()
-    private val dependencies = linkedSetOf<Dependency>()
-
     val requestedRepositories: Set<Repository>
-        get() = repositories.toSet()
+        field = linkedSetOf<Repository>()
 
     val requestedDependencies: Set<Dependency>
-        get() = dependencies.toSet()
+        field = linkedSetOf<Dependency>()
 
     fun repository(url: String) {
-        repositories += Repository(url)
+        requestedRepositories += Repository(url)
     }
 
     fun repository(repository: Repository) {
-        repositories += repository
+        requestedRepositories += repository
     }
 
     fun dependency(
@@ -26,11 +23,11 @@ class LibrariesRequest {
     ) {
         val finalAlias = alias ?: "$group:$artifact"
 
-        require(dependencies.none { it.alias == finalAlias }) {
+        require(requestedDependencies.none { it.alias == finalAlias }) {
             "Dependency alias '$finalAlias' is already registered"
         }
 
-        dependencies +=
+        requestedDependencies +=
             Dependency(
                 alias = finalAlias,
                 group = group,
@@ -45,10 +42,10 @@ class LibrariesRequest {
     ) {
         val dependency = Dependency.parse(notation, alias)
 
-        require(dependencies.none { it.alias == dependency.alias }) {
+        require(requestedDependencies.none { it.alias == dependency.alias }) {
             "Dependency alias '${dependency.alias}' is already registered"
         }
 
-        dependencies += dependency
+        requestedDependencies += dependency
     }
 }

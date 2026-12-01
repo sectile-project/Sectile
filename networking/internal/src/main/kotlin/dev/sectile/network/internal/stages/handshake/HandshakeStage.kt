@@ -43,7 +43,7 @@ internal object HandshakeStage : Stage {
     override val timeout: Duration? = null
 
     override fun register(storage: PacketHandlerStorage, environment: StageEnvironment) {
-        val steps = listOf(
+        val steps = arrayOf(
             ConnectAcceptanceStep,
             ProtocolCompatibilityStep,
             ReferralDataStep,

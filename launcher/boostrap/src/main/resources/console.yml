@@ -20,8 +20,7 @@ menu:
   max-rows: 6
 
 # Color palette.
-# Supports hex ("#FACC15", "#FFF", "0xFACC15") or named chat colors ("yellow", "dark_gray", "gold", ...).
-# Use "none" or "default" for prompt to keep the terminal's default color.
+# Only hex ("#FACC15", "#FFF") or "none"
 colors:
   prompt: "none"
   ghost-text: "#6B7280"

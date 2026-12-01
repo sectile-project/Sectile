@@ -5,13 +5,10 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import java.io.ByteArrayInputStream
 
-/** Tests of the parser used for the manifest bundled inside plugin jars. */
 class CustomPropertiesParserTest {
 
     @Test
     fun `every property is parsed, not only the first one`() {
-        // Regression: the old parser skipped the first character of every property after the
-        // first line, so "id" became "d" and the descriptor was rejected at runtime.
         val manifest =
             """
             main=dev.sectile.plugin.debug.DebugPlugin

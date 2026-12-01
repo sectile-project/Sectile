@@ -1,7 +1,7 @@
 package dev.sectile.microkernel.plugin.manifest
 
-import java.util.jar.JarFile
+import java.util.zip.ZipFile
 
 fun interface PluginManifestReader {
-    fun read(jarFile: JarFile): PluginManifest
+    fun read(zipFile: ZipFile, buffer: ByteArray): PluginManifest
 }

@@ -48,13 +48,13 @@ internal object AuthenticationStage : Stage {
 
     override val readTimeoutGrace: Duration = Duration.ofSeconds(5)
 
-    override val entrySteps: List<StageEntryStep> = listOf(
+    override val entrySteps = arrayOf(
         IdentityTokenStep,
         AuthorizationGrantStep,
     )
 
     override fun register(storage: PacketHandlerStorage, environment: StageEnvironment) {
-        val steps = listOf(
+        val steps = arrayOf(
             AccessTokenStep,
             ServerAuthTokenStep,
         )

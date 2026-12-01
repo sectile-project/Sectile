@@ -35,7 +35,7 @@ object ChatLegacy {
     fun format(legacyText: String, specialChar: Char = '&'): Message {
         val parts = formatToList(legacyText, specialChar)
         return when (parts.size) {
-            0 -> Message.of("")
+            0 -> Message("")
 
             1 -> parts[0]
 
@@ -62,7 +62,7 @@ object ChatLegacy {
 
         fun flush() {
             if (builder.isEmpty()) return
-            val segment = Message(rawText = builder.toString()).apply {
+            val segment = Message(text = builder.toString()).apply {
                 color?.let { this.color = it }
                 if (bold) this.bold = true
                 if (italic) this.italic = true
@@ -94,7 +94,7 @@ object ChatLegacy {
             val ch = legacyText[i]
             if (ch == '\n') {
                 flush()
-                components.add(Message(rawText = "\n"))
+                components.add(Message(text = "\n"))
                 i++
                 continue
             }

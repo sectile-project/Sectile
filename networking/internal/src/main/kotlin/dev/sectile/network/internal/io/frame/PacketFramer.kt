@@ -9,15 +9,64 @@ import dev.sectile.network.internal.packet.buffer.NettyWriteBuffer
 import dev.sectile.network.internal.quic.QuicProtocol
 import dev.sectile.network.protocol.DataSize
 import io.netty.buffer.ByteBuf
+import io.netty.buffer.PooledByteBufAllocator
 import io.netty.buffer.Unpooled
+import io.netty.util.concurrent.FastThreadLocal
 
-/**
- * Reads and writes Hytale framed packets: `[uint32 LE payloadLength][uint32 LE packetId][payload]`.
- */
 object PacketFramer {
 
     private const val PAYLOAD_FIELD_SIZE = DataSize.INT
     private const val DEFAULT_INITIAL_CAPACITY = 256
+    private const val SCRATCH_INITIAL_CAPACITY = 4096
+    private const val SCRATCH_MAX_RETAINED_CAPACITY = 64 * 1024
+
+    private class ScratchState {
+        var buffer: ByteBuf? = null
+        var inUse: Boolean = false
+
+        fun release() {
+            buffer?.let {
+                if (it.refCnt() > 0) it.release()
+            }
+            buffer = null
+        }
+    }
+
+    private val scratchThreadLocal = object : FastThreadLocal<ScratchState>() {
+        override fun initialValue(): ScratchState = ScratchState()
+        override fun onRemoval(value: ScratchState) {
+            value.release()
+        }
+    }
+
+    private fun acquireScratch(state: ScratchState, initialCapacity: Int): ByteBuf {
+        state.inUse = true
+        var buf = state.buffer
+        if (buf == null || buf.refCnt() == 0) {
+            val capacity = maxOf(SCRATCH_INITIAL_CAPACITY, initialCapacity)
+            buf = PooledByteBufAllocator.DEFAULT.directBuffer(capacity)
+            state.buffer = buf
+        } else {
+            buf.clear()
+            if (buf.capacity() < initialCapacity) {
+                buf.ensureWritable(initialCapacity)
+            }
+        }
+        return buf
+    }
+
+    private fun releaseScratch(state: ScratchState, buf: ByteBuf) {
+        try {
+            if (buf.capacity() > SCRATCH_MAX_RETAINED_CAPACITY) {
+                // Avoid pinning oversized direct memory on this thread after a large packet.
+                state.release()
+            } else {
+                buf.clear()
+            }
+        } finally {
+            state.inUse = false
+        }
+    }
 
     fun writeFramedPacket(
         packet: OutboundPacket,
@@ -44,8 +93,14 @@ object PacketFramer {
         }
 
         val initialCapacity = if (packet.size() > 0) packet.size() else DEFAULT_INITIAL_CAPACITY
-        // Direct buffer required by Zstd ByteBuffer compression.
-        val payloadBuf = out.alloc().directBuffer(initialCapacity)
+        // Direct buffer required by Zstd ByteBuffer compression; reused per thread when not re-entrant.
+        val scratchState = scratchThreadLocal.get()
+        val useThreadLocal = !scratchState.inUse
+        val payloadBuf = if (useThreadLocal) {
+            acquireScratch(scratchState, initialCapacity)
+        } else {
+            out.alloc().directBuffer(initialCapacity)
+        }
 
         try {
             packet.write(NettyWriteBuffer(payloadBuf))
@@ -73,7 +128,11 @@ object PacketFramer {
             out.writerIndex(payloadStart + compressedSize)
             out.setIntLE(lengthIndex, compressedSize)
         } finally {
-            payloadBuf.release()
+            if (useThreadLocal) {
+                releaseScratch(scratchState, payloadBuf)
+            } else {
+                payloadBuf.release()
+            }
         }
     }
 

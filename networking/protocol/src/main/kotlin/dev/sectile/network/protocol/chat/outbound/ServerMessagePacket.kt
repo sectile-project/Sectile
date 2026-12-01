@@ -52,7 +52,7 @@ class ServerMessagePacket(
         }
 
         var total = FORMATTED_MESSAGE_FIXED_SIZE
-        node.rawText?.let { total += DataSize.varStringSize(it) }
+        node.text?.let { total += DataSize.varStringSize(it) }
         node.messageId?.let { total += DataSize.varStringSize(it) }
         val children = node.children
         if (children.isNotEmpty()) {
@@ -73,7 +73,7 @@ class ServerMessagePacket(
             throw ProtocolFormatException("FormattedMessage depth exceeded $MAX_NESTING_DEPTH")
         }
 
-        val rawBytes = node.rawText?.encodeValidatedUtf8()
+        val rawBytes = node.text?.encodeValidatedUtf8()
         val idBytes = node.messageId?.encodeValidatedUtf8()
         val children = node.children
         val hasChildren = children.isNotEmpty()

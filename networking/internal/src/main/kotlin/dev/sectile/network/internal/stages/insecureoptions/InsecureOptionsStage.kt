@@ -49,12 +49,12 @@ internal object InsecureOptionsStage : Stage {
 
     override val readTimeoutGrace: Duration = Duration.ofSeconds(5)
 
-    override val entrySteps: List<StageEntryStep> = listOf(
+    override val entrySteps: Array<StageEntryStep> = arrayOf(
         RequestPlayerOptionsStep,
     )
 
     override fun register(storage: PacketHandlerStorage, environment: StageEnvironment) {
-        val steps = listOf(
+        val steps = arrayOf(
             PlayerIdentityStep,
             PasswordChallengeStep,
         )

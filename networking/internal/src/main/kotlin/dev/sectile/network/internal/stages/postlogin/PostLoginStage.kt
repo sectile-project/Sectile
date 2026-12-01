@@ -45,12 +45,12 @@ internal object PostLoginStage : Stage {
     /** The session stages have no deadline of their own: the play timeout is used. */
     override val timeout: Duration? = null
 
-    override val entrySteps: List<StageEntryStep> = listOf(
+    override val entrySteps: Array<StageEntryStep> = arrayOf(
         WorldJoinStep,
     )
 
     override fun register(storage: PacketHandlerStorage, environment: StageEnvironment) {
-        val readySteps = listOf(
+        val readySteps = arrayOf(
             ClientReadyStep,
             NetworkTasksStep,
         )

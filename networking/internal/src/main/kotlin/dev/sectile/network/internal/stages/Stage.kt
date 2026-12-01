@@ -45,8 +45,8 @@ internal interface Stage {
         get() = Duration.ZERO
 
     /** Steps executed when the connection enters this stage. */
-    val entrySteps: List<StageEntryStep>
-        get() = emptyList()
+    val entrySteps: Array<StageEntryStep>
+        get() = emptyArray()
 
     /** Registers the handlers of the packets this stage waits for. */
     fun register(storage: PacketHandlerStorage, environment: StageEnvironment)

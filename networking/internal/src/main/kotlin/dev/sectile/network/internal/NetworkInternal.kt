@@ -33,20 +33,10 @@ class NetworkInternal private constructor(
         @Volatile
         private var ref: NetworkInternal? = null
 
-        internal val stageStorages: Map<ConnectionStage, PacketHandlerStorage> =
-            EnumMap<ConnectionStage, PacketHandlerStorage>(ConnectionStage::class.java).apply {
-                for (stage in ConnectionStage.entries) {
-                    put(stage, StatePacketHandlerStorage(PacketRegistry.MAX_PACKETS))
-                }
-            }
+        internal val stageStorages: Array<PacketHandlerStorage> = ConnectionStage.entries.map { StatePacketHandlerStorage(PacketRegistry.MAX_PACKETS) }.toTypedArray()
 
-        /**
-         * Active gameplay ([ConnectionStage.POST_LOGIN]) packet handler registry.
-         *
-         * Internal runtime components pass this explicitly; plugins access a scoped view via `PluginScope`.
-         */
         val packetHandlers: PacketHandlerRegistry
-            get() = stageStorages.getValue(ConnectionStage.POST_LOGIN)
+            get() = stageStorages[ConnectionStage.POST_LOGIN.ordinal]
 
         val config: NetworkConfig get() = connector.config
 

@@ -40,7 +40,9 @@ fun startServer(publicClassLoader: ClassLoader, startTime: Long) {
     val loggersLoader = LoggersLoader()
     val logger = loggersLoader.load(configService)
 
+    val time = System.currentTimeMillis()
     loadNetwork(configService, logger) // start networking as soon as possible because it takes >200ms
+    println("Time loading networking: ${System.currentTimeMillis() - time} ms")
 
     val pluginStarter = Microkernel.init(logger, loadPluginConfig(configService), publicClassLoader)
 

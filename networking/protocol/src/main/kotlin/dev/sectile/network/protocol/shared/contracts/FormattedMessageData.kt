@@ -1,7 +1,7 @@
 package dev.sectile.network.protocol.shared.contracts
 
 interface FormattedMessageData {
-    val rawText: String?
+    val text: String?
     val messageId: String?
     val colorRgb: Int
     val bold: Boolean

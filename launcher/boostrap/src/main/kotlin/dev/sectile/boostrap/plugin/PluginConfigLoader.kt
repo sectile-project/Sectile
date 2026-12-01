@@ -5,12 +5,12 @@ import dev.sectile.kernel.config.ConfigService
 import dev.sectile.kernel.plugin.model.PluginId
 import dev.sectile.kernel.plugin.model.version.Version
 import dev.sectile.microkernel.config.KernelPluginConfig
+import dev.sectile.microkernel.config.KernelPluginConfig.Selection.PluginFormat
 import java.nio.file.Path
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 fun loadPluginConfig(configService: ConfigService): KernelPluginConfig {
-    val config = configService.createIfAbsentAndLoad("plugins.yml")
+    val config = configService.createIfAbsentAndLoad("plugins")
 
     val pathsSection = config.getSection("paths")
     val selectionSection = config.getSection("selection")
@@ -26,44 +26,35 @@ fun loadPluginConfig(configService: ConfigService): KernelPluginConfig {
     )
 }
 
-private fun loadPaths(section: ConfigSection): KernelPluginConfig.Paths = KernelPluginConfig.Paths(
+private fun loadPaths(section: ConfigSection) = KernelPluginConfig.Paths(
     Path.of(section.getString("plugins", "/plugins")),
     Path.of(section.getString("libraries", "/cache/libs")),
 )
 
+private fun loadLoadingSection(section: ConfigSection) = KernelPluginConfig.Loading(
+    section.getBoolean("parallel", true),
+    section.getDuration("timeout", 5.seconds),
+)
+
 private fun loadSelection(section: ConfigSection): KernelPluginConfig.Selection {
-    val plugins = section.getStringList("plugins")
-        .asSequence()
-        .map(String::trim)
-        .filter(String::isNotEmpty)
-        .map(::parsePluginFormat)
-        .toList()
+    val candidates = section.getStringList("plugins")
 
-    val duplicates = plugins.groupBy { it.id }
-        .filterValues { it.size > 1 }
+    if (candidates.isEmpty()) return KernelPluginConfig.Selection(KernelPluginConfig.Selection.Mode.ALL, emptyArray())
 
-    require(duplicates.isEmpty()) {
-        "Duplicate plugin entries: ${duplicates.keys.joinToString()}"
+    val plugins = ArrayList<PluginFormat>()
+    for (candidate in candidates) {
+        val candidate = candidate.replace(" ", "")
+        if (candidate.isEmpty()) continue
+        plugins.add(parsePluginFormat(candidate))
     }
 
     return KernelPluginConfig.Selection(
         section.getEnum("mode", KernelPluginConfig.Selection.Mode.ALL),
-        plugins,
+        plugins.toTypedArray(),
     )
 }
 
-private fun loadLoadingSection(section: ConfigSection): KernelPluginConfig.Loading {
-    val timeOut = Duration.parseOrNull(section.getString("timeout", "5s")) ?: 5.seconds
-    return KernelPluginConfig.Loading(
-        section.getBoolean("parallel", true),
-        timeOut,
-    )
-}
-
-private fun loadLogging(
-    loggingSection: ConfigSection,
-    startupBufferSection: ConfigSection,
-): KernelPluginConfig.Logging = KernelPluginConfig.Logging(
+private fun loadLogging(loggingSection: ConfigSection, startupBufferSection: ConfigSection) = KernelPluginConfig.Logging(
     loggingSection.getBoolean("lifecycle-events", true),
     startupBufferSection.getBoolean("enabled", true),
     startupBufferSection
@@ -78,11 +69,15 @@ private fun loadLogging(
     ),
 )
 
-private fun parsePluginFormat(plugin: String): KernelPluginConfig.Selection.PluginFormat {
+private fun parsePluginFormat(plugin: String): PluginFormat {
+    if (plugin.isBlank()) {
+        throw IllegalArgumentException("Invalid plugin selection entry: plugin cannot be blank.")
+    }
+
     val separatorIndex = plugin.indexOf(':')
 
     if (separatorIndex < 0) {
-        return KernelPluginConfig.Selection.PluginFormat(
+        return PluginFormat(
             id = PluginId(plugin),
             version = null,
         )
@@ -95,5 +90,5 @@ private fun parsePluginFormat(plugin: String): KernelPluginConfig.Selection.Plug
         "Invalid plugin selection entry '$plugin': version cannot be blank after ':'."
     }
 
-    return KernelPluginConfig.Selection.PluginFormat(id, Version.parse(versionRaw))
+    return PluginFormat(id, Version.parse(versionRaw))
 }

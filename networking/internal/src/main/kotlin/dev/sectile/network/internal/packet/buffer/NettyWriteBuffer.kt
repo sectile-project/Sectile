@@ -3,6 +3,7 @@ package dev.sectile.network.internal.packet.buffer
 import dev.sectile.network.api.buffer.WriteBuffer
 import dev.sectile.network.protocol.ProtocolFormatException
 import io.netty.buffer.ByteBuf
+import io.netty.buffer.ByteBufUtil
 import java.util.UUID
 
 class NettyWriteBuffer(
@@ -47,25 +48,8 @@ class NettyWriteBuffer(
 
     override fun writeUUID(value: UUID) {
         // RFC 4122: the entire UUID is in big-endian (network byte order).
-        val mostSigBits = value.mostSignificantBits
-        buf.writeByte(((mostSigBits ushr 56) and 0xFF).toInt())
-        buf.writeByte(((mostSigBits ushr 48) and 0xFF).toInt())
-        buf.writeByte(((mostSigBits ushr 40) and 0xFF).toInt())
-        buf.writeByte(((mostSigBits ushr 32) and 0xFF).toInt())
-        buf.writeByte(((mostSigBits ushr 24) and 0xFF).toInt())
-        buf.writeByte(((mostSigBits ushr 16) and 0xFF).toInt())
-        buf.writeByte(((mostSigBits ushr 8) and 0xFF).toInt())
-        buf.writeByte((mostSigBits and 0xFF).toInt())
-
-        val leastSigBits = value.leastSignificantBits
-        buf.writeByte(((leastSigBits ushr 56) and 0xFF).toInt())
-        buf.writeByte(((leastSigBits ushr 48) and 0xFF).toInt())
-        buf.writeByte(((leastSigBits ushr 40) and 0xFF).toInt())
-        buf.writeByte(((leastSigBits ushr 32) and 0xFF).toInt())
-        buf.writeByte(((leastSigBits ushr 24) and 0xFF).toInt())
-        buf.writeByte(((leastSigBits ushr 16) and 0xFF).toInt())
-        buf.writeByte(((leastSigBits ushr 8) and 0xFF).toInt())
-        buf.writeByte((leastSigBits and 0xFF).toInt())
+        buf.writeLong(value.mostSignificantBits)
+        buf.writeLong(value.leastSignificantBits)
     }
 
     override fun writeVarInt(value: Int) {
@@ -84,12 +68,12 @@ class NettyWriteBuffer(
     }
 
     override fun writeVarAsciiString(value: String, maxLength: Int) {
-        val bytes = encodeAscii(value)
-        if (bytes.size > maxLength) {
-            throw ProtocolFormatException("String too long: ${bytes.size} > $maxLength")
+        val length = value.length
+        if (length > maxLength) {
+            throw ProtocolFormatException("String too long: $length > $maxLength")
         }
-        writeVarInt(bytes.size)
-        buf.writeBytes(bytes)
+        writeVarInt(length)
+        writeAsciiChars(value)
     }
 
     override fun writeVarByteArray(bytes: ByteArray, maxLength: Int) {
@@ -101,30 +85,32 @@ class NettyWriteBuffer(
     }
 
     override fun writeFixedAscii(value: String, length: Int) {
-        val bytes = encodeAscii(value)
-        if (bytes.size > length) {
-            throw ProtocolFormatException("String too long: ${bytes.size} > $length")
+        val strLen = value.length
+        if (strLen > length) {
+            throw ProtocolFormatException("String too long: $strLen > $length")
         }
-        buf.writeBytes(bytes)
-        if (bytes.size < length) skip(length - bytes.size)
+        buf.ensureWritable(length)
+        writeAsciiChars(value)
+        if (strLen < length) buf.writeZero(length - strLen)
     }
 
     override fun writeVarString(value: String, maxLength: Int) {
-        val bytes = value.toByteArray(Charsets.UTF_8)
-        if (bytes.size > maxLength) {
-            throw ProtocolFormatException("String too long: ${bytes.size} > $maxLength")
+        val utf8Length = ByteBufUtil.utf8Bytes(value)
+        if (utf8Length > maxLength) {
+            throw ProtocolFormatException("String too long: $utf8Length > $maxLength")
         }
-        writeVarInt(bytes.size)
-        buf.writeBytes(bytes)
+        writeVarInt(utf8Length)
+        ByteBufUtil.reserveAndWriteUtf8(buf, value, utf8Length)
     }
 
-    fun encodeAscii(value: String): ByteArray {
-        val bytes = ByteArray(value.length)
-        for (i in value.indices) {
+    private fun writeAsciiChars(value: String) {
+        val length = value.length
+        if (length == 0) return
+        buf.ensureWritable(length)
+        for (i in 0 until length) {
             val c = value[i].code
-            bytes[i] = if (c <= 0x7F) c.toByte() else '?'.code.toByte()
+            buf.writeByte(if (c <= 0x7F) c else '?'.code)
         }
-        return bytes
     }
 
     override fun writeIntAt(index: Int, value: Int) {

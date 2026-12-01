@@ -12,7 +12,7 @@ class ChatLegacyTest {
     fun `plain text stays raw`() {
         val msg = ChatLegacy.format("Hello world")
         assertTrue(msg.isRaw)
-        assertEquals("Hello world", msg.rawText)
+        assertEquals("Hello world", msg.text)
         assertEquals(-1, msg.colorRgb)
     }
 
@@ -21,12 +21,12 @@ class ChatLegacyTest {
         val parts = ChatLegacy.formatToList("&bTest&n&k&l&aOne")
         assertEquals(2, parts.size)
 
-        assertEquals("Test", parts[0].rawText)
+        assertEquals("Test", parts[0].text)
         assertEquals(Color.AQUA.rgb, parts[0].colorRgb)
         assertFalse(parts[0].bold)
         assertFalse(parts[0].underline)
 
-        assertEquals("One", parts[1].rawText)
+        assertEquals("One", parts[1].text)
         assertEquals(Color.GREEN.rgb, parts[1].colorRgb)
         assertTrue(parts[1].bold)
         assertTrue(parts[1].underline)
@@ -37,11 +37,11 @@ class ChatLegacyTest {
         val parts = ChatLegacy.formatToList("&b&lTest&aOne")
         assertEquals(2, parts.size)
 
-        assertEquals("Test", parts[0].rawText)
+        assertEquals("Test", parts[0].text)
         assertEquals(Color.AQUA.rgb, parts[0].colorRgb)
         assertTrue(parts[0].bold)
 
-        assertEquals("One", parts[1].rawText)
+        assertEquals("One", parts[1].text)
         assertEquals(Color.GREEN.rgb, parts[1].colorRgb)
         assertFalse(parts[1].bold)
     }
@@ -54,14 +54,14 @@ class ChatLegacyTest {
         val parts = msg.children
         assertEquals(3, parts.size)
         assertEquals(0xFF5500, parts[0].colorRgb)
-        assertEquals("Alert", parts[0].rawText)
-        assertEquals("\n", parts[1].rawText)
+        assertEquals("Alert", parts[0].text)
+        assertEquals("\n", parts[1].text)
         assertTrue(parts[1].isRaw)
         assertEquals(Color.RED.rgb, parts[2].colorRgb)
-        assertEquals("Red &z&", parts[2].rawText)
+        assertEquals("Red &z&", parts[2].text)
 
         val section = ChatLegacy.formatColorChar(ChatLegacy.color("&aHi"))
         assertEquals(Color.GREEN.rgb, section.colorRgb)
-        assertEquals("Hi", section.rawText)
+        assertEquals("Hi", section.text)
     }
 }

@@ -6,7 +6,7 @@ import dev.sectile.kernel.plugin.model.PluginMetadata
 import dev.sectile.kernel.plugin.model.dependency.DependencyKind
 import dev.sectile.kernel.plugin.model.dependency.PluginDependency
 import dev.sectile.kernel.plugin.model.version.Version
-import java.util.jar.JarFile
+import java.util.zip.ZipFile
 
 /**
  * Reads plugin.properties from a plugin jar.
@@ -24,12 +24,14 @@ private const val FILE_NAME = "manifest.properties"
 
 class PluginPropertiesReader : PluginManifestReader {
 
-    override fun read(jarFile: JarFile): PluginManifest {
-        val entry = jarFile.getJarEntry(FILE_NAME)
-            ?: throw PluginDescriptorException("Missing $FILE_NAME in plugin jar '${jarFile.name}'.")
+    override fun read(zipFile: ZipFile, buffer: ByteArray): PluginManifest {
+        val entry = zipFile.getEntry(FILE_NAME)
+            ?: throw PluginDescriptorException("Missing $FILE_NAME in plugin jar '${zipFile.name}'.")
 
-        val properties = CustomPropertiesParser.parse(jarFile.getInputStream(entry))
-        return readFromProperties(properties, jarFile.name)
+        zipFile.getInputStream(entry).use { input ->
+            val properties = CustomPropertiesParser.parse(input, buffer)
+            return readFromProperties(properties, zipFile.name)
+        }
     }
 
     private fun readFromProperties(properties: Map<String, String>, sourceName: String): PluginManifest {

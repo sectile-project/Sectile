@@ -12,28 +12,28 @@ import dev.sectile.sdk.util.TimeFormatter
 import java.util.UUID
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.DurationUnit
 
 fun loadNetwork(configService: ConfigService, logger: Logger) {
-    val config = configService.createIfAbsentAndLoad("network.yml")
+    val config = configService.createIfAbsentAndLoad("network")
     val rateLimitSection = config.getSection("rate-limit")
     val authSection = config.getSection("auth")
-
-    val auth = loadAuth(authSection, logger)
 
     val networkConfig = NetworkConfig(
         config.getString("host", "0.0.0.0"),
         config.getInt("port", 5520),
         config.getInt("threads-to-use", 0),
         min(22, max(-1, config.getInt("zstd-compression-level", 3))),
-        TimeFormatter.parseToSeconds(config.getString("read-timeout", "30s")).toInt(),
-        TimeFormatter.parseToSeconds(config.getString("play-timeout", "120s")).toInt(),
+        config.getDuration("read-timeout", 30.seconds).toInt(DurationUnit.SECONDS),
+        config.getDuration("play-timeout", 120.seconds).toInt(DurationUnit.SECONDS),
         config.getBoolean("reuse-address", true),
         rateLimitSection.getInt("burst", 500),
         rateLimitSection.getInt("packets-per-second", 2000),
         config.getString("server-name", "Sectile"),
         config.getString("motd", "A Sectile server"),
         config.getInt("max-players", 100),
-        auth,
+        loadAuth(authSection, logger),
     )
 
     val time = System.currentTimeMillis()

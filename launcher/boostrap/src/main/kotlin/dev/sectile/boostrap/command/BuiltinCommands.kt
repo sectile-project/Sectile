@@ -9,7 +9,7 @@ import dev.sectile.sdk.command.command
 fun stopCommand(console: Console?) = command("stop") {
     executes { sender, _ ->
         if (!sender.hasPermission("stop.server")) {
-            Message.of("You need be operator to stop the server", Color.RED).sendTo(sender)
+            Message("You need be operator to stop the server", Color.RED).sendTo(sender)
             return@executes
         }
         console?.stop()

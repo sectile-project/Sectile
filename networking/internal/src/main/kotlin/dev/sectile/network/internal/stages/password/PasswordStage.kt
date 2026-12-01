@@ -46,7 +46,7 @@ internal object PasswordStage : Stage {
     override val readTimeoutGrace: Duration = Duration.ofSeconds(5)
 
     override fun register(storage: PacketHandlerStorage, environment: StageEnvironment) {
-        val steps = listOf(
+        val steps = arrayOf(
             ChallengeValidationStep,
             PasswordVerificationStep,
             PasswordAcceptStep,

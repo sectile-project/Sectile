@@ -1,24 +1,65 @@
 package dev.sectile.network.internal.io.compression
 
 import com.github.luben.zstd.Zstd
+import com.github.luben.zstd.ZstdCompressCtx
+import com.github.luben.zstd.ZstdDecompressCtx
 import dev.sectile.network.internal.NetworkInternal
 import dev.sectile.network.internal.io.ProtocolException
 import io.netty.buffer.ByteBuf
 import io.netty.buffer.ByteBufAllocator
+import io.netty.util.concurrent.FastThreadLocal
 
 object PacketCompression {
 
-    fun compress(src: ByteBuf, dst: ByteBuf, dstOffset: Int, maxDstSize: Int): Int {
+    private class CompressState {
+        val ctx = ZstdCompressCtx()
+        var lastLevel = Int.MIN_VALUE
+    }
+
+    private val compressState = object : FastThreadLocal<CompressState>() {
+        override fun initialValue(): CompressState = CompressState()
+        override fun onRemoval(value: CompressState) {
+            value.ctx.close()
+        }
+    }
+
+    private val decompressCtx = object : FastThreadLocal<ZstdDecompressCtx>() {
+        override fun initialValue(): ZstdDecompressCtx = ZstdDecompressCtx()
+        override fun onRemoval(value: ZstdDecompressCtx) {
+            value.close()
+        }
+    }
+
+    private fun acquireCompressCtx(level: Int): ZstdCompressCtx {
+        val state = compressState.get()
+        if (state.lastLevel != level) {
+            state.ctx.setLevel(level)
+            state.lastLevel = level
+        }
+        return state.ctx
+    }
+
+    fun compress(
+        src: ByteBuf,
+        dst: ByteBuf,
+        dstOffset: Int,
+        maxDstSize: Int,
+        level: Int = NetworkInternal.config.zstdCompressionLevel,
+    ): Int {
         val srcSize = src.readableBytes()
         if (srcSize == 0) return 0
 
-        val level = NetworkInternal.config.zstdCompressionLevel
+        val ctx = acquireCompressCtx(level)
 
         if (src.isDirect && src.nioBufferCount() == 1 && dst.isDirect && dst.nioBufferCount() == 1) {
             val srcNio = src.internalNioBuffer(src.readerIndex(), srcSize)
             val dstNio = dst.nioBuffer(dstOffset, maxDstSize)
 
-            val compressedSize = Zstd.compress(dstNio, srcNio, level)
+            val compressedSize = try {
+                ctx.compress(dstNio, srcNio)
+            } catch (e: RuntimeException) {
+                throw ProtocolException("Zstd compression failed: ${e.message}")
+            }
 
             if (Zstd.isError(compressedSize.toLong())) {
                 throw ProtocolException("Zstd compression failed: ${Zstd.getErrorName(compressedSize.toLong())}")
@@ -30,7 +71,7 @@ object PacketCompression {
         val srcBytes = ByteArray(srcSize)
         src.getBytes(src.readerIndex(), srcBytes)
         val compressed = try {
-            Zstd.compress(srcBytes, level)
+            ctx.compress(srcBytes)
         } catch (e: RuntimeException) {
             throw ProtocolException("Zstd compression failed: ${e.message}")
         }
@@ -48,6 +89,8 @@ object PacketCompression {
         srcLength: Int,
         maxDecompressedSize: Int,
     ): ByteBuf {
+        val ctx = decompressCtx.get()
+
         if (src.isDirect && src.nioBufferCount() == 1) {
             val srcNio = src.internalNioBuffer(srcOffset, srcLength)
 
@@ -59,7 +102,11 @@ object PacketCompression {
 
             return try {
                 val dstNio = dst.nioBuffer(0, sizeInt)
-                val result = Zstd.decompress(dstNio, srcNio)
+                val result = try {
+                    ctx.decompress(dstNio, srcNio)
+                } catch (e: RuntimeException) {
+                    throw ProtocolException("Zstd decompression failed: ${e.message}")
+                }
 
                 if (Zstd.isError(result.toLong())) {
                     throw ProtocolException("Zstd decompression failed: ${Zstd.getErrorName(result.toLong())}")
@@ -83,7 +130,7 @@ object PacketCompression {
         validateContentSize(decompressedSize, maxDecompressedSize)
 
         val out = try {
-            Zstd.decompress(srcBytes, decompressedSize.toInt())
+            ctx.decompress(srcBytes, decompressedSize.toInt())
         } catch (e: RuntimeException) {
             throw ProtocolException("Zstd decompression failed: ${e.message}")
         }

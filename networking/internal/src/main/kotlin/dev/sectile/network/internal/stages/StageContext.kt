@@ -143,7 +143,7 @@ internal class StageContext(
     fun <T : InboundPacket> runPacketSteps(
         stage: ConnectionStage,
         packet: T,
-        steps: List<StagePacketStep<T>>,
+        steps: Array<StagePacketStep<T>>,
     ) {
         var index = 0
 

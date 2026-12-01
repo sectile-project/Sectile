@@ -10,10 +10,22 @@ import dev.sectile.network.protocol.chat.outbound.RawMessagePacket
 import dev.sectile.network.protocol.chat.outbound.ServerMessagePacket
 import dev.sectile.network.protocol.shared.contracts.FormattedMessageData
 
+private const val BOLD_MASK = 1
+private const val ITALIC_MASK = 1 shl 1
+private const val MONOSPACE_MASK = 1 shl 2
+private const val STRIKETHROUGH_MASK = 1 shl 3
+private const val UNDERLINE_MASK = 1 shl 4
+private const val COLOR_MASK = 1 shl 5
+private const val MARKUP_MASK = 1 shl 6
+
 class Message(
-    override var rawText: String? = null,
+    override var text: String? = null,
     override var messageId: String? = null,
 ) : FormattedMessageData {
+
+    constructor(text: String, color: Color) : this(text = text) {
+        this.color = color
+    }
 
     private var bitmaskData: Byte = 0
     private var _children: MutableList<Message>? = null
@@ -67,23 +79,34 @@ class Message(
         setFlag(false, COLOR_MASK)
     }
 
+    fun reset() {
+        bitmaskData = 0.toByte()
+        color = Color.WHITE
+        _children = null
+    }
+
+    operator fun plus(child: Message): Message {
+        return append(child)
+    }
+
     fun append(child: Message): Message = apply {
+        require(child !== this) { "A message cannot be a child of itself" }
         val list = _children ?: ArrayList<Message>(2).also { _children = it }
         list.add(child)
     }
 
     fun append(text: String, color: Color? = null): Message = append(
-        Message(rawText = text).apply {
+        Message(text = text).apply {
             if (color != null) this.color = color
         },
     )
 
     fun append(text: String, block: Message.() -> Unit): Message = append(
-        Message(rawText = text).apply(block),
+        Message(text = text).apply(block),
     )
 
     fun toPlainText(): String {
-        val self = rawText ?: messageId ?: ""
+        val self = text ?: messageId ?: ""
         val kids = _children
         if (kids.isNullOrEmpty()) return self
         return buildString {
@@ -94,7 +117,7 @@ class Message(
         }
     }
 
-    fun toPacket(): OutboundPacket = if (isRaw) RawMessagePacket(rawText, messageId) else ServerMessagePacket(this)
+    fun toPacket(): OutboundPacket = if (isRaw) RawMessagePacket(text, messageId) else ServerMessagePacket(this)
 
     fun sendTo(receiver: MessageReceiver) {
         if (receiver !is Player) {
@@ -118,24 +141,4 @@ class Message(
         val bits = bitmaskData.toInt()
         bitmaskData = (if (enabled) bits or mask else bits and mask.inv()).toByte()
     }
-
-    companion object {
-        private const val BOLD_MASK = 1
-        private const val ITALIC_MASK = 1 shl 1
-        private const val MONOSPACE_MASK = 1 shl 2
-        private const val STRIKETHROUGH_MASK = 1 shl 3
-        private const val UNDERLINE_MASK = 1 shl 4
-        private const val COLOR_MASK = 1 shl 5
-        private const val MARKUP_MASK = 1 shl 6
-
-        fun raw(text: String): Message = Message(rawText = text)
-
-        fun of(text: String, color: Color? = null): Message = Message(rawText = text).apply {
-            if (color != null) this.color = color
-        }
-
-        fun translatable(messageId: String): Message = Message(messageId = messageId)
-    }
 }
-
-fun MessageReceiver.receiveMessage(message: Message) = message.sendTo(this)

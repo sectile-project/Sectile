@@ -6,10 +6,13 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 object ColorConverter {
+    private const val DEFAULT_RGB_INT = 0xFFFFFF
+
     fun cymkToRgb(cyan: Float, yellow: Float, magenta: Float, key: Float): IntArray {
-        val r = (255 * (1 - cyan) * (1 - key)).roundToInt()
-        val g = (255 * (1 - magenta) * (1 - key)).roundToInt()
-        val b = (255 * (1 - yellow) * (1 - key)).roundToInt()
+        val invK = 1f - key
+        val r = (255f * (1f - cyan) * invK).roundToInt()
+        val g = (255f * (1f - magenta) * invK).roundToInt()
+        val b = (255f * (1f - yellow) * invK).roundToInt()
         return intArrayOf(r, g, b)
     }
 
@@ -18,71 +21,88 @@ object ColorConverter {
         val gNorm = green / 255.0
         val bNorm = blue / 255.0
 
-        val k = 1 - max(max(rNorm, gNorm), bNorm)
-
-        var c = ((1 - rNorm - k) / (1 - k)).toFloat()
-        var m = ((1 - gNorm - k) / (1 - k)).toFloat()
-        var y = ((1 - bNorm - k) / (1 - k)).toFloat()
+        val k = 1.0 - max(max(rNorm, gNorm), bNorm)
         if (k == 1.0) {
-            c = 0f
-            m = 0f
-            y = 0f
+            return doubleArrayOf(0.0, 0.0, 0.0, 1.0)
         }
-        return doubleArrayOf(c.toDouble(), m.toDouble(), y.toDouble(), k)
+
+        val invK = 1.0 - k
+        val c = (1.0 - rNorm - k) / invK
+        val m = (1.0 - gNorm - k) / invK
+        val y = (1.0 - bNorm - k) / invK
+        return doubleArrayOf(c, m, y, k)
     }
 
-    fun hexToRGB(hex: String): IntArray {
-        var hex = hex
-        if (hex[0] == '#') {
-            hex = hex.substring(1)
+    fun hexToRgbInt(hex: String, defaultRgb: Int = DEFAULT_RGB_INT): Int {
+        if (hex.isEmpty()) return defaultRgb
+
+        val start = if (hex[0] == '#') 1 else 0
+        val len = hex.length - start
+
+        return try {
+            when (len) {
+                // RGB
+                3 -> {
+                    val r = hex[start].digitToInt(16) * 17
+                    val g = hex[start + 1].digitToInt(16) * 17
+                    val b = hex[start + 2].digitToInt(16) * 17
+                    packRgb(r, g, b)
+                }
+                // RRGGBB
+                6 -> {
+                    val r = (hex[start].digitToInt(16) shl 4) or hex[start + 1].digitToInt(16)
+                    val g = (hex[start + 2].digitToInt(16) shl 4) or hex[start + 3].digitToInt(16)
+                    val b = (hex[start + 4].digitToInt(16) shl 4) or hex[start + 5].digitToInt(16)
+                    packRgb(r, g, b)
+                }
+                else -> defaultRgb
+            }
+        } catch (_: IllegalArgumentException) {
+            defaultRgb
         }
-        val red: Int
-        val green: Int
-        val blue: Int
-        if (hex.length == 3) {
-            // RGB to RRGGBB
-            red = (hex.substring(0, 1) + hex.substring(0, 1)).toInt(16)
-            green = (hex.substring(1, 2) + hex.substring(1, 2)).toInt(16)
-            blue = (hex.substring(2, 3) + hex.substring(2, 3)).toInt(16)
-        } else if (hex.length == 6) {
-            // RRGGBB
-            red = hex.substring(0, 2).toInt(16)
-            green = hex.substring(2, 4).toInt(16)
-            blue = hex.substring(4, 6).toInt(16)
-        } else {
-            red = 255
-            green = 255
-            blue = 255
-        }
-        return intArrayOf(red, green, blue)
     }
+
+    fun hexToRGB(hex: String, default: IntArray?): IntArray {
+        val packed = hexToRgbInt(hex, defaultRgb = -1)
+        if (packed == -1) return default ?: intArrayOf(255, 255, 255)
+        return rgbIntToArray(packed)
+    }
+
+    fun packRgb(red: Int, green: Int, blue: Int): Int =
+        ((red and 0xFF) shl 16) or ((green and 0xFF) shl 8) or (blue and 0xFF)
+
+    fun rgbToIntArray(red: Int, green: Int, blue: Int): IntArray =
+        intArrayOf(red, green, blue)
+
+    fun rgbIntToArray(rgb: Int): IntArray =
+        intArrayOf(
+            (rgb ushr 16) and 0xFF,
+            (rgb ushr 8) and 0xFF,
+            rgb and 0xFF
+        )
+
+    fun rgbToDoubleArray(red: Int, green: Int, blue: Int): DoubleArray =
+        doubleArrayOf(red.toDouble(), green.toDouble(), blue.toDouble())
 
     fun rgbToHsl(red: Int, green: Int, blue: Int): DoubleArray {
-        val rNorm = (red / 255.0f).toDouble()
-        val gNorm = (green / 255.0f).toDouble()
-        val bNorm = (blue / 255.0f).toDouble()
+        val rNorm = red / 255.0
+        val gNorm = green / 255.0
+        val bNorm = blue / 255.0
 
         val cMax = max(rNorm, max(gNorm, bNorm))
         val cMin = min(rNorm, min(gNorm, bNorm))
         val delta = cMax - cMin
 
-        var h = 0.0
-        if (delta == 0.0) {
-            h = 0.0
-        } else if (cMax == rNorm) {
-            h = (60 * ((gNorm - bNorm) / delta) + 360) % 360
-        } else if (cMax == gNorm) {
-            h = (60 * ((bNorm - rNorm) / delta) + 120) % 360
-        } else if (cMax == bNorm) {
-            h = (60 * ((rNorm - gNorm) / delta) + 240) % 360
+        val h = when {
+            delta == 0.0 -> 0.0
+            cMax == rNorm -> (60.0 * ((gNorm - bNorm) / delta) + 360.0) % 360.0
+            cMax == gNorm -> (60.0 * ((bNorm - rNorm) / delta) + 120.0) % 360.0
+            else -> (60.0 * ((rNorm - gNorm) / delta) + 240.0) % 360.0
         }
 
-        val l = (cMax + cMin) / 2
+        val l = (cMax + cMin) / 2.0
+        val s = if (delta == 0.0) 0.0 else delta / (1.0 - abs(2.0 * l - 1.0))
 
-        var s = 0.0
-        if (delta != 0.0) {
-            s = delta / (1 - abs(2 * l - 1))
-        }
         return doubleArrayOf(h.roundToInt().toDouble(), s, l)
     }
 }

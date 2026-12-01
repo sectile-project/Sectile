@@ -5,7 +5,6 @@ import dev.sectile.engine.api.command.CommandSender
 import dev.sectile.engine.api.command.argument.Arguments
 import dev.sectile.engine.chat.color.Color
 import dev.sectile.engine.chat.component.Message
-import dev.sectile.engine.chat.component.receiveMessage
 import dev.sectile.kernel.logger.logger
 
 class DebugCommand :
@@ -25,7 +24,7 @@ class DebugCommand :
         val formatted = if (args.hasFlag("shout")) text.uppercase() else text
         logger().info("executed by ${sender.name}: $formatted")
 
-        Message.of("[Debug] $formatted").apply {
+        Message("[Debug] $formatted").apply {
             color = Color.DARK_AQUA
             bold = true
             underline = true

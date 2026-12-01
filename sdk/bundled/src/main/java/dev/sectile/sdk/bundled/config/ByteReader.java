@@ -6,9 +6,9 @@ import java.nio.ByteOrder;
 
 public class ByteReader {
 
-  public static final VarHandle LONG_LE =
+  private static final VarHandle LONG_LE =
       MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.LITTLE_ENDIAN);
-  public static final VarHandle INT_LE =
+  private static final VarHandle INT_LE =
       MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.LITTLE_ENDIAN);
 
   public static final int INT_NULL = 0x6C6C756E; // "null" in LE

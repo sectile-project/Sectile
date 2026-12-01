@@ -18,7 +18,7 @@ import dev.sectile.network.internal.stages.prelogin.PreLoginStage
 internal object StageRegistry {
 
     /** Every stage of the lifecycle, in the order the connection walks through them. */
-    private val stages: List<Stage> = listOf(
+    private val stages = arrayOf(
         HandshakeStage,
         AuthenticationStage,
         InsecureOptionsStage,
@@ -27,19 +27,14 @@ internal object StageRegistry {
         PostLoginStage,
     )
 
-    /** Stages indexed by the connection stage they implement. */
-    private val byConnectionStage: Map<ConnectionStage, Stage> = stages.associateBy { it.stage }
-
     /** Registers every stage into the packet handler storage of its connection stage. */
-    fun register(storages: Map<ConnectionStage, PacketHandlerStorage>, environment: StageEnvironment) {
+    fun register(storages: Array<PacketHandlerStorage>, environment: StageEnvironment) {
         for (stage in stages) {
-            stage.register(storages.getValue(stage.stage), environment)
+            stage.register(storages[stage.stage.ordinal], environment)
         }
     }
 
-    /** Returns the stage that implements [stage]. */
-    fun stageOf(stage: ConnectionStage): Stage = byConnectionStage[stage] ?: error("No stage registered for $stage")
+    fun stageOf(stage: ConnectionStage): Stage = stages[stage.ordinal]
 
-    /** Returns the entry steps of [stage]. */
-    fun entryStepsOf(stage: ConnectionStage): List<StageEntryStep> = stageOf(stage).entrySteps
+    fun entryStepsOf(stage: ConnectionStage): Array<StageEntryStep> = stageOf(stage).entrySteps
 }

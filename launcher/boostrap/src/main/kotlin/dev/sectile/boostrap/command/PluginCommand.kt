@@ -87,10 +87,10 @@ private fun listPlugins(sender: CommandSender) {
 
 private inline fun runManaged(sender: CommandSender, action: () -> Unit) {
     if (!sender.hasPermission("plugins.manage")) {
-        Message.of("You do not have permission to manage plugins.", Color.RED).sendTo(sender)
+        Message("You do not have permission to manage plugins.", Color.RED).sendTo(sender)
         return
     }
     runCatching(action).onFailure { error ->
-        Message.of("Plugin action failed: ${error.message ?: error.javaClass.simpleName}", Color.RED).sendTo(sender)
+        Message("Plugin action failed: ${error.message ?: error.javaClass.simpleName}", Color.RED).sendTo(sender)
     }
 }
