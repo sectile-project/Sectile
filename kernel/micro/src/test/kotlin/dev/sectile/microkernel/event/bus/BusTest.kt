@@ -123,10 +123,10 @@ class BusTest {
         eventBus.subscribe<ChatEvent>(ListenerPhase.EARLY) { received.add("root:${it.message}") }
 
         val scopeA = KernelPluginScope().apply {
-            put(ScopedEventBusProvider.fromLazy(eventBus))
+            put(ScopedEventBusProvider(eventBus))
         }
         val scopeB = KernelPluginScope().apply {
-            put(ScopedEventBusProvider.fromLazy(eventBus))
+            put(ScopedEventBusProvider(eventBus))
         }
 
         val busA = requireNotNull(scopeA[EventBus::class.java])
