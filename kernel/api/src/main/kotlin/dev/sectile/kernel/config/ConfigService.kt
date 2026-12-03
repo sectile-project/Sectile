@@ -29,7 +29,6 @@ interface ConfigService {
      * @return the loaded configuration section
      * @throws IOException if the file cannot be read or parsed
      */
-    @Throws(IOException::class)
     fun load(path: Path): ConfigSection
 
     fun load(byteArray: ByteArray, offset: Int, length: Int): ConfigSection

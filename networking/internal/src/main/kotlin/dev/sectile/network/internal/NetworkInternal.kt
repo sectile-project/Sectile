@@ -20,7 +20,6 @@ import dev.sectile.network.protocol.connection.enums.DisconnectType
 import dev.sectile.network.protocol.connection.outbound.ServerDisconnectPacket
 import dev.sectile.network.protocol.shared.text.FormattedMessage
 import io.netty.buffer.Unpooled
-import java.util.EnumMap
 import java.util.concurrent.CompletableFuture
 
 class NetworkInternal private constructor(
@@ -32,6 +31,9 @@ class NetworkInternal private constructor(
 
         @Volatile
         private var ref: NetworkInternal? = null
+
+        @Volatile
+        private var stageEnvironment: StageEnvironment? = null
 
         internal val stageStorages: Array<PacketHandlerStorage> = ConnectionStage.entries.map { StatePacketHandlerStorage(PacketRegistry.MAX_PACKETS) }.toTypedArray()
 
@@ -57,13 +59,19 @@ class NetworkInternal private constructor(
             // wiring completes before quic.bind accepts any client packet.
             val stagesFuture = CompletableFuture.runAsync {
                 wireDisconnectSupport()
-                StageRegistry.register(stageStorages, StageEnvironment.create(config, logger))
+                val environment = StageEnvironment.create(config, logger)
+                stageEnvironment = environment
+                StageRegistry.register(stageStorages, environment)
             }
 
             return stagesFuture.thenCompose { connection.init(config, logger) }
         }
 
-        fun shutdown(): CompletableFuture<Unit> = connector.connection.shutdown()
+        fun shutdown(): CompletableFuture<Unit> {
+            stageEnvironment?.shutdown()
+            stageEnvironment = null
+            return connector.connection.shutdown()
+        }
 
         /** Wires protocol-level disconnect packet creation and QUIC close reason encoding. */
         private fun wireDisconnectSupport() {

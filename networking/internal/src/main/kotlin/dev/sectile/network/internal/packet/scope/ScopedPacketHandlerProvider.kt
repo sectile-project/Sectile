@@ -18,10 +18,14 @@ class ScopedPacketHandlerProvider(
 
     private val registrations = IdentityHashMap<PacketHandler, PacketHandler>()
 
+    @Volatile
+    private var closed = false
+
     override fun hasHandlers(packetId: Int): Boolean = delegate.hasHandlers(packetId)
 
     override fun add(handler: PacketHandler) {
         val wrapped = synchronized(registrations) {
+            check(!closed) { "PacketHandlerRegistry scope is already closed" }
             if (handler in registrations) return
             val entry = ScopedPacketHandler(
                 delegate = handler,
@@ -56,6 +60,8 @@ class ScopedPacketHandlerProvider(
 
     override fun close() {
         val snapshot = synchronized(registrations) {
+            if (closed) return
+            closed = true
             registrations.values.toList().also { registrations.clear() }
         }
         for (wrapped in snapshot) {

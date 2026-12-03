@@ -1,10 +1,10 @@
 package dev.sectile.kernel
 
-import dev.sectile.kernel.event.EventDispatcher
+import dev.sectile.kernel.event.dispatch.EventDispatcher
 import dev.sectile.kernel.logger.Logger
 import dev.sectile.kernel.logger.LoggerFactory
 import dev.sectile.kernel.logger.LoggerSpy
-import dev.sectile.kernel.plugin.control.PluginLifecycleControl
+import dev.sectile.kernel.plugin.lifecycle.PluginLifecycleControl
 import dev.sectile.kernel.plugin.query.PluginCatalog
 import dev.sectile.kernel.plugin.scope.PluginScopeFactory
 import dev.sectile.kernel.scheduler.SchedulerProvider

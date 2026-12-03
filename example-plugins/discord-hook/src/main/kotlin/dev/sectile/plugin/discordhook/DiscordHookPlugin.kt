@@ -1,9 +1,9 @@
 package dev.sectile.plugin.discordhook
 
-import dev.sectile.kernel.Kernel
-import dev.sectile.kernel.plugin.spi.lifecycle.BasePluginLifecycle
+import dev.sectile.kernel.plugin.lifecycle.spi.BasePluginLifecycle
 import dev.sectile.plugin.discordhook.config.loadDiscordConfig
 import dev.sectile.plugin.discordhook.webhook.DiscordWebHook
+import dev.sectile.sdk.extension.loggerSpy
 import dev.sectile.sdk.extension.scope
 import dev.sectile.sdk.plugin.annotation.Plugin
 
@@ -14,6 +14,6 @@ class DiscordHookPlugin : BasePluginLifecycle() {
         DiscordWebHook.init()
         scope.onClose { DiscordWebHook.shutdown() }
         val config = loadDiscordConfig()
-        Kernel.loggerSpy.register(DiscordLogger(config))
+        scope.loggerSpy().register(DiscordLogger(config))
     }
 }

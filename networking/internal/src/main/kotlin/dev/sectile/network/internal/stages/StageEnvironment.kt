@@ -30,10 +30,14 @@ internal class StageEnvironment(
 
     /** How long a player may take to load the world before the connection is closed. */
     val playTimeout: Duration
-        get() = Duration.ofSeconds(config.playTimeoutSeconds.toLong())
+        get() = Duration.ofSeconds(config.playTimeoutSeconds)
 
     /** Returns the entity id of the next player that joins the server. */
     fun nextEntityId(): Int = entityIds.getAndIncrement()
+
+    fun shutdown() {
+        authExecutor.shutdownNow()
+    }
 
     companion object {
 
@@ -43,9 +47,9 @@ internal class StageEnvironment(
         fun create(config: NetworkConfig, logger: Logger): StageEnvironment = StageEnvironment(
             config = config,
             logger = logger,
-            authExecutor = Executors.newCachedThreadPool { runnable ->
-                Thread(runnable, "sectile-stage-auth").apply { isDaemon = true }
-            },
+            authExecutor = Executors.newThreadPerTaskExecutor(
+                Thread.ofVirtual().name("sectile-stage-auth-", 0).factory(),
+            ),
         )
     }
 }

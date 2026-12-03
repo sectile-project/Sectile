@@ -30,7 +30,12 @@ interface World {
         player: Player,
         target: World,
     ) {
-        remove(player)
+        val current = player.world
+        if (current === target) return
+        current.remove(player)
+        if (this !== current) {
+            remove(player)
+        }
         target.add(player)
     }
 }

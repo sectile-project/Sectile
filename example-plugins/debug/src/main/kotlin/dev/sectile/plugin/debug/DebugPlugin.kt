@@ -3,7 +3,7 @@ package dev.sectile.plugin.debug
 import dev.sectile.kernel.event.handler.ListenerPhase
 import dev.sectile.kernel.event.subscribe
 import dev.sectile.kernel.logger.logger
-import dev.sectile.kernel.plugin.spi.lifecycle.BasePluginLifecycle
+import dev.sectile.kernel.plugin.lifecycle.spi.BasePluginLifecycle
 import dev.sectile.sdk.extension.eventbus
 import dev.sectile.sdk.extension.scan
 import dev.sectile.sdk.extension.scheduler

@@ -176,7 +176,7 @@ private object LoginFlowStep : StagePacketStep<ConnectPacket> {
     override val name: String = StageSteps.HANDSHAKE_LOGIN_FLOW
 
     override fun run(context: StageContext, packet: ConnectPacket, next: () -> Unit) {
-        if (!context.config.auth.authenticated) {
+        if (!context.config.auth.online) {
             context.requestStage(ConnectionStage.INSECURE_OPTIONS)
             next()
             return

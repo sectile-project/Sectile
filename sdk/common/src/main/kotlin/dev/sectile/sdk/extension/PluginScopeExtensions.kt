@@ -6,7 +6,7 @@ import dev.sectile.kernel.Kernel
 import dev.sectile.kernel.event.EventBus
 import dev.sectile.kernel.logger.LoggerSpy
 import dev.sectile.kernel.plugin.scope.PluginScope
-import dev.sectile.kernel.plugin.spi.lifecycle.PluginLifecycle
+import dev.sectile.kernel.plugin.lifecycle.spi.PluginLifecycle
 import dev.sectile.kernel.scheduler.Scheduler
 import dev.sectile.kernel.service.ServiceRegistry
 import dev.sectile.network.api.packet.handler.PacketHandlerRegistry

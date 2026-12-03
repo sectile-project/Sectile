@@ -101,12 +101,12 @@ class PlayerConnectionInitializer(private val logger: Logger) : ChannelInitializ
         quic.attr(NettyPlayerConnection.PRIMARY_CONNECTION_KEY).set(connection)
 
         ch.attr(ProtocolUtil.STREAM_ROLE_KEY).set(StreamRole.DEFAULT)
-        connection.setReadTimeout(Duration.ofSeconds(NetworkInternal.config.readTimeoutSeconds.toLong()))
+        connection.setReadTimeout(Duration.ofSeconds(NetworkInternal.config.readTimeoutSeconds))
 
         ch.pipeline()
             .addLast("decoder", PacketDecoder(connLogger) { connection.stage to connection.currentStageStorage })
-            .addLast("encoder", PacketEncoder(connLogger))
-            .addLast("packet_handler", PacketInboundHandler(connection))
+            .addLast("encoder", PacketEncoder.INSTANCE)
+            .addLast("packet_handler", PacketInboundHandler(connection, connLogger))
 
         ch.eventLoop().execute { ch.updatePriority(QuicStreamPriority(0, false)) }
 
@@ -183,6 +183,8 @@ class PendingAuxStreamHandler(
             return
         }
 
+        ctx.channel().attr(ProtocolUtil.HANDLES_PACKET_KEY).set(null)
+        ctx.channel().attr(ProtocolUtil.PACKET_TIMEOUT_KEY).set(null)
         ctx.pipeline().replace(this, "aux_handler", handler)
         ctx.writeAndFlush(
             StreamOpenResponsePacket(
@@ -191,6 +193,11 @@ class PendingAuxStreamHandler(
                 rejectionReason = null,
             ),
         )
+    }
+
+    override fun exceptionCaught(ctx: ChannelHandlerContext, cause: Throwable) {
+        logger.warn("Aux stream error: ${cause.javaClass.simpleName}: ${cause.message}")
+        QuicClose.protocolViolation(ctx.channel())
     }
 }
 

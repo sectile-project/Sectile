@@ -50,7 +50,7 @@ class SectileGradlePlugin : Plugin<Project> {
 
         val generateTask = project.tasks.register<GeneratePluginMetadataTask>("generatePluginMetadata") {
             group = "build"
-            description = "Generates plugin.properties from @Plugin and @Boostrap annotations"
+            description = "Generates plugin.properties from @Plugin and @bootstrap annotations"
 
             classesDirs.from(main.output.classesDirs)
             packageName.set(extension.packageName)

@@ -1,10 +1,10 @@
 package dev.sectile.launcher.debug
 
-import dev.sectile.boostrap.startServer
+import dev.sectile.boot.bootServer
 
 fun main() {
     println("Debug Launcher Starting...")
 
     // No isolation in debug mode
-    startServer(Thread.currentThread().contextClassLoader, System.currentTimeMillis())
+    bootServer(Thread.currentThread().contextClassLoader, System.currentTimeMillis())
 }

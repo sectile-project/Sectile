@@ -56,7 +56,7 @@ class DefaultCommandRegistry(
     override fun register(vararg commands: Command): List<CommandRegistration> {
         val registrations = mutableListOf<CommandRegistration>()
         synchronized(registrationLock) {
-            commands.map { command ->
+            for (command in commands) {
                 registerInMap(command)
                 registrations.add(DefaultRegistration(command))
             }

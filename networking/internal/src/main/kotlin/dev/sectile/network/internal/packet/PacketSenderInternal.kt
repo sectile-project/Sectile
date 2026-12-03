@@ -22,6 +22,7 @@ class PacketSenderInternal : PacketsSender {
             logger().error("Failed to write packet to buffer", e)
             return null
         }
+
         return cachedPacket
     }
 

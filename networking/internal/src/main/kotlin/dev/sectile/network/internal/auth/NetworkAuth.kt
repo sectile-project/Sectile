@@ -56,13 +56,15 @@ object NetworkAuth {
     val isAuthenticated: Boolean
         get() = !sessionToken.isNullOrEmpty() && !identityToken.isNullOrEmpty()
 
-    private val scheduler: ScheduledExecutorService by lazy {
+    private val schedulerLazy = lazy {
         Executors.newSingleThreadScheduledExecutor { runnable ->
             val thread = Thread(runnable, "AuthRefresh")
             thread.isDaemon = true
             thread
         }
     }
+
+    private val scheduler: ScheduledExecutorService by schedulerLazy
 
     fun minutesUntilExpire(isoTime: String?): Long {
         if (isoTime == null) return 0L
@@ -74,7 +76,7 @@ object NetworkAuth {
         sessionToken = config.serverSessionToken
         identityToken = config.serverIdentityToken
 
-        if (!config.authenticated) {
+        if (!config.online) {
             sessionService = null
             validator = null
             return
@@ -227,6 +229,9 @@ object NetworkAuth {
     fun shutdown() {
         refreshTask?.cancel(false)
         refreshTask = null
+        if (schedulerLazy.isInitialized()) {
+            scheduler.shutdownNow()
+        }
         sessionService = null
         validator = null
         sessionToken = null

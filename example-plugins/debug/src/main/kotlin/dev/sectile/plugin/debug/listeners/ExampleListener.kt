@@ -3,7 +3,7 @@ package dev.sectile.plugin.debug.listeners
 import dev.sectile.kernel.event.Listener
 import dev.sectile.kernel.event.handler.ListenerPhase
 import dev.sectile.kernel.logger.logger
-import dev.sectile.kernel.plugin.spi.lifecycle.PluginLifecycle
+import dev.sectile.kernel.plugin.lifecycle.spi.PluginLifecycle
 
 /** Used to test the package scanner and the listener registrar. */
 class ExampleListener(

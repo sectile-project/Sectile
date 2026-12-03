@@ -7,20 +7,27 @@ class SectionToYamlConverter(private val indentSpaces: Int) {
     private var indentLevel = 0
 
     fun toYaml(section: ConfigSection): String {
+        builder.setLength(0)
+        indentLevel = 0
         appendMap(section.data)
         return builder.toString()
     }
 
     private fun appendMap(map: Map<String, Any?>) {
-        map.entries.forEachIndexed { index, entry ->
-            val (key, value) = entry
-
-            builder.append(" ".repeat(indentLevel * indentSpaces))
+        if (map.isEmpty()) {
+            builder.append("{}")
+            return
+        }
+        var index = 0
+        val lastIndex = map.size - 1
+        for ((key, value) in map) {
+            appendIndent()
             builder.append(key).append(": ")
 
             appendObject(value)
 
-            if (index < map.size - 1) builder.append("\n")
+            if (index < lastIndex) builder.append('\n')
+            index++
         }
     }
 
@@ -28,31 +35,42 @@ class SectionToYamlConverter(private val indentSpaces: Int) {
         when (value) {
             null -> builder.append("null")
 
-            is Boolean, is Number -> builder.append(value)
+            is Boolean -> builder.append(value)
+
+            is Number -> {
+                val invalid = (value is Double && (value.isNaN() || value.isInfinite())) ||
+                    (value is Float && (value.isNaN() || value.isInfinite()))
+                builder.append(if (invalid) "null" else value.toString())
+            }
 
             is ConfigSection -> {
-                builder.append("\n")
-                indentLevel++
-                appendMap(value.data)
-                indentLevel--
+                if (value.data.isEmpty()) {
+                    builder.append("{}")
+                } else {
+                    builder.append('\n')
+                    indentLevel++
+                    appendMap(value.data)
+                    indentLevel--
+                }
             }
 
             is Map<*, *> -> {
-                builder.append("\n")
-                indentLevel++
-                @Suppress("UNCHECKED_CAST")
-                appendMap(value as Map<String, Any?>)
-                indentLevel--
+                if (value.isEmpty()) {
+                    builder.append("{}")
+                } else {
+                    builder.append('\n')
+                    indentLevel++
+                    @Suppress("UNCHECKED_CAST")
+                    appendMap(value as Map<String, Any?>)
+                    indentLevel--
+                }
             }
 
             is Collection<*> -> appendCollection(value)
 
-            else -> {
-                val escaped = value.toString()
-                    .replace("\\", "\\\\")
-                    .replace("\"", "\\\"")
-                builder.append("\"").append(escaped).append("\"")
-            }
+            is Array<*> -> appendCollection(value.asList())
+
+            else -> appendString(value.toString())
         }
     }
 
@@ -61,13 +79,45 @@ class SectionToYamlConverter(private val indentSpaces: Int) {
             builder.append("[]")
             return
         }
-        builder.append("\n")
-        collection.forEachIndexed { index, item ->
-            builder.append(" ".repeat(indentLevel * indentSpaces)).append("- ")
+        builder.append('\n')
+        var index = 0
+        val lastIndex = collection.size - 1
+        for (item in collection) {
+            appendIndent()
+            builder.append("- ")
             indentLevel++
             appendObject(item)
             indentLevel--
-            if (index < collection.size - 1) builder.append("\n")
+            if (index < lastIndex) builder.append('\n')
+            index++
+        }
+    }
+
+    private fun appendString(value: String) {
+        builder.append('"')
+        for (c in value) {
+            when (c) {
+                '"' -> builder.append("\\\"")
+                '\\' -> builder.append("\\\\")
+                '\n' -> builder.append("\\n")
+                '\r' -> builder.append("\\r")
+                '\t' -> builder.append("\\t")
+                '\b' -> builder.append("\\b")
+                '\u000C' -> builder.append("\\f")
+                else -> if (c < ' ') {
+                    builder.append("\\u").append(c.code.toString(16).padStart(4, '0'))
+                } else {
+                    builder.append(c)
+                }
+            }
+        }
+        builder.append('"')
+    }
+
+    private fun appendIndent() {
+        val spaces = indentLevel * indentSpaces
+        for (i in 0 until spaces) {
+            builder.append(' ')
         }
     }
 }

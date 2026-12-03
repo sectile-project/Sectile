@@ -11,6 +11,7 @@ class InternalPlayer(
     override val connection: PlayerConnection,
     override val uuid: UUID,
     override val username: String,
+    @Volatile
     override var world: World,
 
     @Volatile

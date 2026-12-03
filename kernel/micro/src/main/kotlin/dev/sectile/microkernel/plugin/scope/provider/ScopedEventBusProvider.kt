@@ -6,7 +6,6 @@ import dev.sectile.kernel.event.handler.EventHandler
 import dev.sectile.kernel.event.handler.ListenerPhase
 import dev.sectile.kernel.plugin.scope.provider.CloseableDependencyProvider
 import dev.sectile.kernel.plugin.scope.provider.ProtectedDependencyProvider
-import dev.sectile.kernel.plugin.scope.provider.ProtectedLazyProvider
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -18,8 +17,11 @@ class ScopedEventBusProvider(
     CloseableDependencyProvider<EventBus>,
     ProtectedDependencyProvider {
 
-    companion object {
-        fun fromLazy(delegate: EventBus): ProtectedLazyProvider<EventBus> = ProtectedLazyProvider(EventBus::class.java) { ScopedEventBusProvider(delegate) }
+    @Volatile
+    private var closed = false
+
+    private fun checkNotClosed() {
+        check(!closed) { "EventBus scope is already closed" }
     }
 
     private fun wrapSubscription(subscription: Subscription): Subscription {
@@ -27,11 +29,25 @@ class ScopedEventBusProvider(
             return subscription
         }
         val scoped = ScopedSubscription(subscription)
-        subscriptions.add(scoped)
+        val shouldUnsubscribe = synchronized(subscriptions) {
+            if (closed) {
+                true
+            } else {
+                subscriptions.add(scoped)
+                false
+            }
+        }
+        if (shouldUnsubscribe) {
+            subscription.unsubscribe()
+            throw IllegalStateException("EventBus scope is already closed")
+        }
         return scoped
     }
 
-    override fun subscribe(listener: Any): Subscription = wrapSubscription(delegate.subscribe(listener))
+    override fun subscribe(listener: Any): Subscription {
+        checkNotClosed()
+        return wrapSubscription(delegate.subscribe(listener))
+    }
 
     override fun <T : Any> subscribe(
         eventClass: Class<T>,
@@ -39,9 +55,15 @@ class ScopedEventBusProvider(
         priority: Int,
         phase: ListenerPhase,
         block: (T) -> Unit,
-    ): Subscription = wrapSubscription(delegate.subscribe(eventClass, ignoreCancelled, priority, phase, block))
+    ): Subscription {
+        checkNotClosed()
+        return wrapSubscription(delegate.subscribe(eventClass, ignoreCancelled, priority, phase, block))
+    }
 
-    override fun subscribe(handler: EventHandler): Subscription = wrapSubscription(delegate.subscribe(handler))
+    override fun subscribe(handler: EventHandler): Subscription {
+        checkNotClosed()
+        return wrapSubscription(delegate.subscribe(handler))
+    }
 
     override fun unsubscribe(subscription: Subscription) {
         val removed = synchronized(subscriptions) {

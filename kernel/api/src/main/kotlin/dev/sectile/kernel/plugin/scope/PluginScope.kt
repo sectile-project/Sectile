@@ -15,3 +15,9 @@ interface PluginScope {
 
     fun onClose(closeable: AutoCloseable): AutoCloseable = onClose { closeable.close() }
 }
+
+inline fun <reified T : Any> PluginScope.get(): T? = get(T::class.java)
+
+inline fun <reified T : Any> PluginScope.getProvider(): DependencyProvider<T>? = getProvider(T::class.java)
+
+inline fun <reified T : Any> PluginScope.remove(): DependencyProvider<*>? = remove(T::class.java)

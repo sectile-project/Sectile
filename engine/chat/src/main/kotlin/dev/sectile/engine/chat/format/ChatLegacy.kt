@@ -81,7 +81,7 @@ object ChatLegacy {
         }
 
         fun applyColor(nextColor: Color) {
-            if (color == nextColor) return
+            if (color == nextColor && !bold && !italic && !underline && !strikethrough) return
             if (builder.isNotEmpty()) {
                 flush()
                 resetStyles()
@@ -186,7 +186,7 @@ object ChatLegacy {
         return value
     }
 
-    fun byLegacyCode(code: Char): Color? = when (code) {
+    fun byLegacyCode(code: Char): Color? = when (code.lowercaseChar()) {
         '0' -> BLACK
         '1' -> DARK_BLUE
         '2' -> DARK_GREEN

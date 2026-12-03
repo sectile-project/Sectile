@@ -37,11 +37,23 @@ object DataSize {
     inline fun <T> varListSize(values: Collection<T>, itemSize: (T) -> Int): Int = varInt(values.size) + values.sumOf(itemSize)
 
     private fun utf8Length(value: String): Int {
-        for (i in value.indices) {
-            if (value[i].code >= 0x80) {
-                return value.toByteArray(Charsets.UTF_8).size
+        var bytes = 0
+        var i = 0
+        val len = value.length
+        while (i < len) {
+            val c = value[i]
+            if (c.code < 0x80) {
+                bytes += 1
+            } else if (c.code < 0x800) {
+                bytes += 2
+            } else if (Character.isHighSurrogate(c) && i + 1 < len && Character.isLowSurrogate(value[i + 1])) {
+                bytes += 4
+                i++
+            } else {
+                bytes += 3
             }
+            i++
         }
-        return value.length
+        return bytes
     }
 }

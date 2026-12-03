@@ -1,91 +1,97 @@
 package dev.sectile.sdk.util
 
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration
 
-object TimeFormatter {
+const val NANO_SCALE = 1L
+const val MICRO_SCALE = 1000L * NANO_SCALE
+const val MILLI_SCALE = 1000L * MICRO_SCALE
+const val SECOND_SCALE = 1000L * MILLI_SCALE
+const val MINUTE_SCALE = 60L * SECOND_SCALE
+const val HOUR_SCALE = 60L * MINUTE_SCALE
+const val DAY_SCALE = 24L * HOUR_SCALE
+const val YEAR_SCALE = 365L * DAY_SCALE
 
-    private val UNIT_MULTIPLIERS = mapOf(
-        's' to 1L,
-        'm' to 60L,
-        'h' to 3600L,
-        'd' to 86400L,
-        'M' to 2592000L,
-        'a' to 31536000L,
-    )
+/**
+ * Parses a human-readable duration string into a [Duration].
+ *
+ * The string is a sequence of `<number><unit>` pairs, optionally separated by spaces.
+ * Pairs are summed, so `"1h 30m"` equals 90 minutes.
+ *
+ * Supported units:
+ * | Suffix        | Unit                       |
+ * |---------------|----------------------------|
+ * | `y`           | years (fixed at 365 days)  |
+ * | `d`           | days                       |
+ * | `h`           | hours                      |
+ * | `m`           | minutes                    |
+ * | `s`           | seconds                    |
+ * | `ms`          | milliseconds               |
+ * | `us`, `µs`    | microseconds               |
+ * | `ns`          | nanoseconds                |
+ *
+ * Example:
+ * ```
+ * parseHumanDuration("1d 2h 30m 15s", DurationUnit.SECONDS) // 95415 seconds
+ * ```
+ *
+ * Note: values are accumulated internally as nanoseconds in a [Long], so inputs
+ * longer than roughly 292 years will overflow.
+ *
+ * @param string the text to parse, e.g. `"2h 45m"`.
+ * @param scale the scale factor for the resulting duration.
+ * @param throwsOnInvalid if `true`, an unrecognized character causes an
+ *   [IllegalStateException]; if `false` (default), the function returns `null` instead.
+ * @return the parsed [Duration], or `null` if the string contains an invalid character
+ *   and [throwsOnInvalid] is `false`.
+ * @throws IllegalStateException if [throwsOnInvalid] is `true` and the string contains
+ *   an unrecognized character.
+ */
+fun parseHumanDuration(string: String?, scale: TimeUnit = TimeUnit.NANOSECONDS, throwsOnInvalid: Boolean = true, default: Long = -1): Long {
+    if (string == null) return default
 
-    private val FORMAT_UNITS = listOf(
-        'y' to TimeUnit.DAYS.toMillis(365),
-        'M' to TimeUnit.DAYS.toMillis(30),
-        'd' to TimeUnit.DAYS.toMillis(1),
-        'h' to TimeUnit.HOURS.toMillis(1),
-        'm' to TimeUnit.MINUTES.toMillis(1),
-        's' to TimeUnit.SECONDS.toMillis(1),
-    )
+    var time = 0L
+    var currentValue = 0L
+    val length = string.length
+    var i = 0
 
-    fun format(seconds: Long): String {
-        if (seconds < 60) return "${seconds}s"
+    while (i < length) {
+        when (val char = string[i++]) {
+            in '0'..'9' -> {
+                currentValue = currentValue * 10 + (char - '0')
+                continue
+            }
+            ' ' -> continue
+            'y' -> time += currentValue * YEAR_SCALE
+            'd' -> time += currentValue * DAY_SCALE
+            'h' -> time += currentValue * HOUR_SCALE
+            's' -> time += currentValue * SECOND_SCALE
+            'm' -> {
+                if (i < length && string[i] == 's') {
+                    i++
+                    time += currentValue * MILLI_SCALE
+                } else {
+                    time += currentValue * MINUTE_SCALE
+                }
+            }
+            // 'u', 'µ' (U+00B5) y 'μ' (U+03BC, Greek letter)
+            'u', '\u00B5', '\u03BC' -> {
+                if (i < length && string[i] == 's') i++
+                time += currentValue * MICRO_SCALE
+            }
 
-        val years = seconds / 31536000L
-        val months = (seconds % 31536000L) / 2592000L
-        val days = (seconds % 2592000L) / 86400L
-        val hours = (seconds % 86400L) / 3600L
-        val minutes = (seconds % 3600L) / 60L
-
-        return when {
-            years > 0 -> "${years}y ${days}d"
-
-            months > 0 -> "${months}m ${days}d"
-
-            days > 0 -> if (hours == 0L) "${days}d" else "${days}d ${hours}h"
-
-            hours > 0 -> if (minutes == 0L) "${hours}h" else "${hours}h ${minutes}m"
+            'n' -> {
+                if (i < length && string[i] == 's') i++
+                time += currentValue * NANO_SCALE
+            }
 
             else -> {
-                val sec = seconds % 60
-                if (sec == 0L) "${minutes}m" else "${minutes}m ${sec}s"
+                if (throwsOnInvalid) error("Invalid duration format found '$char': $string")
+                return default
             }
         }
+        currentValue = 0
     }
 
-    fun formatMillis(inputMillis: Long, includeMillis: Boolean = false): String {
-        if (inputMillis == 0L) return "0s"
-
-        val result = mutableListOf<String>()
-        var remaining = inputMillis
-
-        for ((char, unitMillis) in FORMAT_UNITS) {
-            val count = remaining / unitMillis
-            if (count > 0) {
-                result.add("$count$char")
-                remaining %= unitMillis
-            }
-        }
-
-        if (includeMillis && remaining > 0) {
-            result.add("${remaining}ms")
-        }
-
-        return result.joinToString(" ")
-    }
-
-    fun parseToSeconds(part: String): Long = parseToSeconds(part.split(" "))
-
-    fun parseToSeconds(parts: Collection<String>): Long {
-        if (parts.any { it.equals("permanent", ignoreCase = true) }) return -1L
-
-        var totalSeconds = 0L
-        for (part in parts) {
-            if (part.length < 2) throw IllegalArgumentException("Invalid format: $part")
-
-            val unit = part.last()
-            val multiplier = UNIT_MULTIPLIERS[unit]
-                ?: throw IllegalArgumentException("Invalid unit: $unit")
-
-            val value = part.substring(0, part.length - 1).toLongOrNull()
-                ?: throw IllegalArgumentException("Invalid number: $part")
-
-            totalSeconds += value * multiplier
-        }
-        return totalSeconds
-    }
+    return scale.convert(time, TimeUnit.NANOSECONDS)
 }

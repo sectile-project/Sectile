@@ -29,7 +29,7 @@ abstract class PluginMetadataExtension @Inject constructor(
 
     val bootstrapAnnotationAliasClass: Property<String> =
         objects.property(String::class.java)
-            .convention("dev.sectile.sdk.plugin.annotation.Boostrap")
+            .convention("dev.sectile.sdk.plugin.annotation.bootstrap")
 
     val outputFileName: Property<String> =
         objects.property(String::class.java)

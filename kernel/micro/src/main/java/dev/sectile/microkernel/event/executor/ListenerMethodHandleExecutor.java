@@ -41,7 +41,7 @@ public final class ListenerMethodHandleExecutor implements EventExecutor {
       thread.setContextClassLoader(pluginClassLoader);
     }
     try {
-      methodHandle.invoke(listener, event);
+      methodHandle.invokeExact(listener, event);
     } catch (final Throwable e) {
       logger.error("Error executing the listener %s", e, listener.getClass());
     } finally {

@@ -1,24 +1,12 @@
 package dev.sectile.network.internal.config
 
-import java.time.Duration
-
-/**
- * Server authentication mode.
- *
- *  - [INSECURE]: the player's identity is not validated (development). The server requests the
- *    player's options with `RequestInsecurePlayerOptions`.
- *  - [AUTHENTICATED]: the client must send a valid identity token and mutual
- *    authentication is completed (AuthGrant / AuthToken / ServerAuthToken).
- */
-enum class AuthMode {
-    INSECURE,
-    AUTHENTICATED,
-}
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Authentication configuration.
  *
- * @param mode authentication mode.
+ * @param online authentication mode.
  * @param sessionServiceUrl base URL of the Session Service (it is also the expected `iss`).
  * @param audience expected audience in the tokens (`aud`).
  * @param serverSessionToken server session token (Bearer for the Session Service).
@@ -29,28 +17,14 @@ enum class AuthMode {
  *        the client runs out of time.
  */
 class AuthConfig(
-    val mode: AuthMode,
+    val online: Boolean,
     val sessionServiceUrl: String?,
     val audience: String?,
     val serverSessionToken: String?,
     val serverIdentityToken: String?,
     val password: String?,
-    val httpTimeout: Duration = Duration.ofSeconds(15),
+    val httpTimeout: Duration = 15.seconds,
 ) {
-
-    val authenticated: Boolean get() = mode == AuthMode.AUTHENTICATED
-    val passwordRequired: Boolean get() = !password.isNullOrEmpty()
-
-    fun validate(): String? = when (mode) {
-        AuthMode.INSECURE -> null
-
-        AuthMode.AUTHENTICATED -> when {
-            sessionServiceUrl.isNullOrEmpty() -> "auth.session-service-url is required"
-            audience.isNullOrEmpty() -> "auth.audience is required"
-            else -> null
-        }
-    }
-
     companion object {
         const val SCOPE_CLIENT: String = "hytale:client"
         const val SCOPE_EDITOR: String = "hytale:editor"

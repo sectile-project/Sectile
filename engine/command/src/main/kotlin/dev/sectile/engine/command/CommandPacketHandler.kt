@@ -15,6 +15,7 @@ import dev.sectile.network.protocol.chat.inbound.ChatMessagePacket
 import dev.sectile.network.protocol.chat.outbound.RawMessagePacket
 import dev.sectile.network.protocol.command.inbound.ArgValuesRequestPacket
 import dev.sectile.network.protocol.command.outbound.ArgValuesResponsePacket
+import java.util.Collections
 
 internal object CommandPacketHandler {
 
@@ -99,7 +100,7 @@ internal object CommandPacketHandler {
                 ArgValuesResponsePacket(
                     argTypeId = argTypeId,
                     values = values,
-                    continuations = List(values.size) { false },
+                    continuations = Collections.nCopies(values.size, false),
                     isComplete = !truncated,
                 ),
             )

@@ -36,6 +36,7 @@ import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -44,7 +45,7 @@ import java.util.concurrent.atomic.AtomicReference
 class NettyPlayerConnection(
     val ctx: Channel,
     private val logger: Logger,
-    private val stageStorages: Map<ConnectionStage, PacketHandlerStorage>,
+    private val stageStorages: Array<PacketHandlerStorage>,
 ) : PlayerConnection {
 
     companion object {
@@ -136,7 +137,7 @@ class NettyPlayerConnection(
         private set
 
     @Volatile
-    internal var currentStageStorage: PacketHandlerStorage = stageStorages.getValue(ConnectionStage.HANDSHAKE)
+    internal var currentStageStorage: PacketHandlerStorage = stageStorages[ConnectionStage.HANDSHAKE.ordinal]
         private set
 
     override val session: PlayerSessionState
@@ -213,7 +214,7 @@ class NettyPlayerConnection(
 
     override fun setStage(stage: ConnectionStage, readTimeout: Duration?) {
         this.stage = stage
-        this.currentStageStorage = stageStorages.getValue(stage)
+        this.currentStageStorage = stageStorages[stage.ordinal]
         if (readTimeout != null) {
             setReadTimeout(readTimeout)
         }
@@ -251,14 +252,16 @@ class NettyPlayerConnection(
     override fun schedule(delay: Duration, task: Runnable): ScheduledTask {
         if (disconnectNotified.get()) return CancelledScheduledTask
 
-        var handle: NettyScheduledTask? = null
+        val handleRef = AtomicReference<NettyScheduledTask?>()
+        val finished = AtomicBoolean(false)
         val wrapped = Runnable {
             try {
                 if (!disconnectNotified.get()) {
                     task.run()
                 }
             } finally {
-                handle?.let {
+                finished.set(true)
+                handleRef.getAndSet(null)?.let {
                     scheduledTasks.remove(it)
                     it.releaseScopeHandle()
                 }
@@ -266,10 +269,15 @@ class NettyPlayerConnection(
         }
         val future = ctx.eventLoop().schedule(wrapped, maxOf(0L, delay.toNanos()), TimeUnit.NANOSECONDS)
         val scheduled = NettyScheduledTask(future, scheduledTasks)
-        handle = scheduled
         scheduledTasks.add(scheduled)
         scheduled.attachScopeHandle(bindPluginScope(task) { scheduled.cancel() })
-        if (disconnectNotified.get()) {
+        handleRef.set(scheduled)
+        if (finished.get()) {
+            if (handleRef.getAndSet(null) != null) {
+                scheduledTasks.remove(scheduled)
+                scheduled.releaseScopeHandle()
+            }
+        } else if (disconnectNotified.get()) {
             scheduled.cancel()
         }
         return scheduled
@@ -389,7 +397,12 @@ class NettyPlayerConnection(
         if (target.eventLoop().inEventLoop()) {
             writeTask.run()
         } else {
-            target.eventLoop().execute(writeTask)
+            try {
+                target.eventLoop().execute(writeTask)
+            } catch (_: RejectedExecutionException) {
+                buf.release()
+                packet.onCompleteWrite()
+            }
         }
     }
 
@@ -524,5 +537,6 @@ class NettyPlayerConnection(
                 logger.warn("Error in disconnect listener: ${e.javaClass.simpleName}: ${e.message}")
             }
         }
+        attributes.clear()
     }
 }

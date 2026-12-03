@@ -4,15 +4,18 @@ import dev.sectile.network.api.buffer.ReadBuffer
 import dev.sectile.network.api.packet.handler.PacketHandler
 import dev.sectile.network.api.player.connection.PlayerConnection
 
-internal class ArrayHandlerStorage(private var handlers: Array<PacketHandler>) : MutablePacketHandlerStorage {
+internal class ArrayHandlerStorage(
+    @Volatile private var handlers: Array<PacketHandler>,
+) : MutablePacketHandlerStorage {
 
     override fun callHandlers(connection: PlayerConnection, buffer: ReadBuffer) {
+        val snapshot = this.handlers
         val start = buffer.index
-        for (i in handlers.indices) {
+        for (i in snapshot.indices) {
             if (i > 0) {
                 buffer.skipTo(start)
             }
-            handlers[i].handle(connection, buffer)
+            snapshot[i].handle(connection, buffer)
         }
     }
 

@@ -1,7 +1,7 @@
 package dev.sectile.kernel.plugin.exception
 
-import dev.sectile.kernel.plugin.model.PluginId
-import dev.sectile.kernel.plugin.model.lifecycle.PluginState
+import dev.sectile.kernel.plugin.metadata.PluginId
+import dev.sectile.kernel.plugin.lifecycle.PluginState
 
 class PluginLifecycleExecutionException(
     pluginId: PluginId,

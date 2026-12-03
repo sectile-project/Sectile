@@ -1,6 +1,6 @@
 package dev.sectile.microkernel.scheduler
 
-import dev.sectile.kernel.plugin.model.PluginId
+import dev.sectile.kernel.plugin.metadata.PluginId
 import dev.sectile.kernel.plugin.scope.provider.ProtectedLazyProvider
 import dev.sectile.kernel.scheduler.Scheduler
 import dev.sectile.kernel.scheduler.after

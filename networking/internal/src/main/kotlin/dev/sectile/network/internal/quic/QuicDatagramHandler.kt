@@ -24,7 +24,7 @@ internal class QuicDatagramHandler(
             .sslContext(sslContext)
             // The original server does not use tokens (no Retry): NoQuicTokenHandler avoids the extra RTT.
             .tokenHandler(NoQuicTokenHandler.INSTANCE)
-            .maxIdleTimeout(NetworkInternal.config.readTimeoutSeconds.toLong(), TimeUnit.SECONDS)
+            .maxIdleTimeout(NetworkInternal.config.readTimeoutSeconds, TimeUnit.SECONDS)
             .ackDelayExponent(3)
             // Stream windows and limits as in the original server's initConfig/applyTransportConfig.
             .initialMaxData(QuicProtocol.INITIAL_CONNECTION_WINDOW)

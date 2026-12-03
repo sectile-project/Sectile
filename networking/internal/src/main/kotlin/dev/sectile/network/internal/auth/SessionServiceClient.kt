@@ -1,8 +1,6 @@
 package dev.sectile.network.internal.auth
 
 import dev.sectile.kernel.config.ConfigSection
-import dev.sectile.kernel.config.ConfigService
-import dev.sectile.kernel.config.ConfigServiceRegistry
 import dev.sectile.kernel.config.section.MapConfigSection
 import dev.sectile.kernel.logger.Logger
 import dev.sectile.network.internal.NetworkInternal
@@ -10,8 +8,9 @@ import dev.sectile.network.internal.auth.jwt.JwkSet
 import java.net.URI
 import java.net.http.HttpRequest
 import java.nio.charset.StandardCharsets
-import java.time.Duration
 import java.util.UUID
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Server game session (the one used as Bearer against the Session Service).
@@ -47,7 +46,7 @@ data class GameProfile(
  */
 class SessionServiceClient(
     baseUrl: String,
-    private val timeout: Duration = Duration.ofSeconds(30),
+    private val timeout: Duration = 30.seconds,
     private val userAgent: String = "Sectile",
     private val logger: Logger,
 ) {
@@ -180,7 +179,7 @@ class SessionServiceClient(
     private fun base(uri: URI): HttpRequest.Builder = HttpRequest.newBuilder(uri)
         .header("Accept", "application/json")
         .header("User-Agent", userAgent)
-        .timeout(timeout)
+        .timeout(java.time.Duration.ofSeconds(timeout.inWholeSeconds))
 
     private fun post(uri: URI, body: String, bearerToken: String): HttpRequest = base(uri)
         .header("Content-Type", "application/json")

@@ -1,7 +1,7 @@
 package dev.sectile.microkernel.scheduler
 
 import dev.sectile.microkernel.plugin.classloading.PluginClassLoader
-import dev.sectile.microkernel.plugin.lifecycle.runtime.withPluginClassLoader
+import dev.sectile.microkernel.plugin.runtime.withPluginClassLoader
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Future

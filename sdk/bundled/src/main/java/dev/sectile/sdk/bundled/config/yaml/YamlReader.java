@@ -13,14 +13,6 @@ public final class YamlReader extends ByteReader {
     this.flowDepth = 0;
   }
 
-  public YamlReader() {
-    super();
-  }
-
-  public YamlReader(final byte[] buf) {
-    super(buf);
-  }
-
   public void skipInlineSpaces() {
     final int end = this.end;
     int p = this.pos;

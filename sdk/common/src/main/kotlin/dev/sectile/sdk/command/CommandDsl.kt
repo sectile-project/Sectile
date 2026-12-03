@@ -98,7 +98,9 @@ fun BaseCommand.argPlayer(name: String = "player", description: String? = null):
 
 fun BaseCommand.argWorld(name: String = "world", description: String? = null): CommandArg = arg(name, description, typeId = "world") { Engine.worlds.all().map { it.id } }
 
-fun BaseCommand.argBoolean(name: String = "value", description: String? = null): CommandArg = arg(name, description, typeId = "boolean") { listOf("true", "false") }
+private val BOOLEAN_CHOICES = listOf("true", "false")
+
+fun BaseCommand.argBoolean(name: String = "value", description: String? = null): CommandArg = arg(name, description, typeId = "boolean") { BOOLEAN_CHOICES }
 
 fun <E : Enum<E>> BaseCommand.argEnum(
     name: String,

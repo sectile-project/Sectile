@@ -15,16 +15,16 @@ object ScopedLoggerSpy : LoggerSpy {
     override fun register(logger: Logger) {
         val scope = KernelPluginScopeFactory.acquire(logger)
 
-        if (loggers.add(logger) && scope is KernelPluginScope) {
-            val currentLogger = scope.getProvider(LoggerSpy::class.java)
-
-            if (currentLogger is MultipleLoggerSpyHolderProvider) {
-                currentLogger.loggers.add(logger)
-            } else {
-                val holder = MultipleLoggerSpyHolderProvider(this)
-                holder.loggers.add(logger)
-                scope.put(holder)
+        if (scope is KernelPluginScope) {
+            synchronized(scope) {
+                val currentLogger = scope.getProvider(LoggerSpy::class.java)
+                val holder = currentLogger as? MultipleLoggerSpyHolderProvider ?: MultipleLoggerSpyHolderProvider(this).also { scope.put(it) }
+                if (holder.loggers.add(logger)) {
+                    loggers.add(logger)
+                }
             }
+        } else {
+            loggers.add(logger)
         }
     }
 

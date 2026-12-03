@@ -20,8 +20,8 @@ public final class IsolatedLauncher {
   public static final Path CACHE_PATH = Paths.get("cache/public/");
 
   private static final String EMBEDDED_PUBLIC_JAR = "embedded/public.jar";
-  private static final String MAIN_FUNCTION = "startServer";
-  private static final String ENTRYPOINT_CLASS = "dev.sectile.boostrap.BoostrapKt";
+  private static final String MAIN_FUNCTION = "bootServer";
+  private static final String ENTRYPOINT_CLASS = "dev.sectile.boot.SectileBootKt";
 
   static void main() throws Throwable {
     final long time = System.currentTimeMillis();
@@ -81,7 +81,7 @@ public final class IsolatedLauncher {
 
       final Path publicJar = CACHE_PATH.resolve(compileID + ".jar");
 
-      if (Files.isRegularFile(publicJar)) {
+      if (Files.isRegularFile(publicJar)) { // Fast-path
         return publicJar;
       }
 

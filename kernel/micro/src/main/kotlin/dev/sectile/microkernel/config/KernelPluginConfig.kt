@@ -1,7 +1,8 @@
 package dev.sectile.microkernel.config
 
-import dev.sectile.kernel.plugin.model.PluginId
-import dev.sectile.kernel.plugin.model.version.Version
+import dev.sectile.kernel.plugin.metadata.PluginId
+import dev.sectile.kernel.plugin.metadata.PluginMetadata
+import dev.sectile.kernel.plugin.metadata.version.Version
 import java.nio.file.Path
 import kotlin.time.Duration
 
@@ -30,6 +31,21 @@ class KernelPluginConfig(
             val id: PluginId,
             val version: Version?,
         )
+
+        fun accepts(metadata: PluginMetadata): Boolean {
+            if (mode == Mode.ALL) return true
+            var listed = false
+            for ((id, version) in plugins) {
+                if (id == metadata.id && (version == null || version == metadata.version)) {
+                    listed = true
+                    break
+                }
+            }
+            return when (mode) {
+                Mode.WHITELIST -> listed
+                Mode.BLACKLIST -> !listed
+            }
+        }
     }
 
     class Loading(
@@ -38,7 +54,6 @@ class KernelPluginConfig(
     )
 
     class Logging(
-        val lifecycleEvents: Boolean,
         val startupBuffer: Boolean,
         val bufferInitialCapacity: Int,
         val bufferMaxLines: Int,

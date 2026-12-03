@@ -18,18 +18,35 @@ class ScopedStageHookProvider(
 
     private val registrations = linkedSetOf<StageHookRegistration>()
 
-    override fun before(point: StepPoint, hook: StageHook): StageHookRegistration = track(delegate.before(point, wrap(hook)))
+    @Volatile
+    private var closed = false
 
-    override fun after(point: StepPoint, hook: StageHook): StageHookRegistration = track(delegate.after(point, wrap(hook)))
+    override fun before(point: StepPoint, hook: StageHook): StageHookRegistration {
+        check(!closed) { "StageHookRegistry scope is already closed" }
+        return track(delegate.before(point, wrap(hook)))
+    }
 
-    override fun beforeEveryStep(hook: StageHook): StageHookRegistration = track(delegate.beforeEveryStep(wrap(hook)))
+    override fun after(point: StepPoint, hook: StageHook): StageHookRegistration {
+        check(!closed) { "StageHookRegistry scope is already closed" }
+        return track(delegate.after(point, wrap(hook)))
+    }
 
-    override fun afterEveryStep(hook: StageHook): StageHookRegistration = track(delegate.afterEveryStep(wrap(hook)))
+    override fun beforeEveryStep(hook: StageHook): StageHookRegistration {
+        check(!closed) { "StageHookRegistry scope is already closed" }
+        return track(delegate.beforeEveryStep(wrap(hook)))
+    }
+
+    override fun afterEveryStep(hook: StageHook): StageHookRegistration {
+        check(!closed) { "StageHookRegistry scope is already closed" }
+        return track(delegate.afterEveryStep(wrap(hook)))
+    }
 
     override fun provide(): StageHookRegistry = this
 
     override fun close() {
         val snapshot = synchronized(registrations) {
+            if (closed) return
+            closed = true
             registrations.toList().also { registrations.clear() }
         }
         for (registration in snapshot) {
@@ -54,8 +71,17 @@ class ScopedStageHookProvider(
                 }
             }
         }
-        synchronized(registrations) {
-            registrations.add(handle)
+        val shouldUnregister = synchronized(registrations) {
+            if (closed) {
+                true
+            } else {
+                registrations.add(handle)
+                false
+            }
+        }
+        if (shouldUnregister) {
+            raw.unregister()
+            throw IllegalStateException("StageHookRegistry scope is already closed")
         }
         return handle
     }

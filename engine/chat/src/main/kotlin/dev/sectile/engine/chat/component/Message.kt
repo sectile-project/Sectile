@@ -80,8 +80,9 @@ class Message(
     }
 
     fun reset() {
+        clearColor()
         bitmaskData = 0.toByte()
-        color = Color.WHITE
+        link = null
         _children = null
     }
 
@@ -110,10 +111,15 @@ class Message(
         val kids = _children
         if (kids.isNullOrEmpty()) return self
         return buildString {
-            append(self)
-            for (child in kids) {
-                append(child.toPlainText())
-            }
+            appendPlainText(this)
+        }
+    }
+
+    private fun appendPlainText(sb: StringBuilder) {
+        sb.append(text ?: messageId ?: "")
+        val kids = _children ?: return
+        for (child in kids) {
+            child.appendPlainText(sb)
         }
     }
 

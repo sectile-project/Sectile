@@ -23,7 +23,7 @@ object Validator {
         }
 
         validateDependencies("Required Dependency", ownerClassName, plugin.dependencies)
-        validateDependencies("Soft Dependency", ownerClassName, plugin.dependencies)
+        validateDependencies("Soft Dependency", ownerClassName, plugin.softDependencies)
     }
 
     fun validateDependencies(

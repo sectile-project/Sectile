@@ -63,9 +63,10 @@ object WorldBootstrap {
             InternalPlayerRegistry.register(player)
 
             connection.onDisconnect {
-                world.remove(player)
+                val currentWorld = player.world
+                currentWorld.remove(player)
                 InternalPlayerRegistry.unregister(player)
-                logger.info("Player ${player.username} left world ${world.name}")
+                logger.info("Player ${player.username} left world ${currentWorld.name}")
             }
 
             // The auxiliary streams are opened here: they belong to the world view, not to the

@@ -114,6 +114,9 @@ class SectionToJsonConverter(private val indentSpaces: Int) {
     }
 
     private fun appendIndent() {
-        builder.append(" ".repeat(indentLevel * indentSpaces))
+        val spaces = indentLevel * indentSpaces
+        for (i in 0 until spaces) {
+            builder.append(' ')
+        }
     }
 }

@@ -43,24 +43,6 @@ interface ConfigSection {
     fun <T> getList(key: String, clazz: Class<T>): List<T>
     fun getStringList(key: String): List<String> = getList(key, String::class.java)
 
-    fun <T : Enum<T>> getEnum(key: String, enumClass: Class<T>): T? {
-        var value = get(key)
-
-        if (value?.javaClass == enumClass) {
-            return value as T
-        }
-
-        value = value.toString()
-        if (value.isBlank()) {
-            return null
-        }
-
-        value = value.uppercase().replace(" ", "_")
-        return enumClass.enumConstants.firstOrNull { it.name == value }
-    }
-
-    fun <T : Enum<T>> getEnum(key: String, default: T): T = getEnum(key, default.javaClass) ?: default
-
     /**
      * Returns the nested section stored at the given key, or EmptyConfigSection if the value
      * does not exist or is not backed by a mutable map.
@@ -83,17 +65,6 @@ interface ConfigSection {
         else -> EmptyConfigSection
     }
 
-    fun getDuration(key: String, default: Duration): Duration {
-        val obj = get(key)
-        if (obj is Duration) {
-            return obj
-        }
-        if (obj is String) {
-            return Duration.parseOrNull(obj) ?: default
-        }
-        return default
-    }
-
     /**
      * Returns the nested section stored at the given key, creating a new empty section
      * if it does not already exist.
@@ -113,4 +84,24 @@ interface ConfigSection {
         set(key, newMap)
         return MapConfigSection(newMap, key)
     }
+
+
+    fun <T : Enum<T>> getEnum(key: String, enumClass: Class<T>): T? {
+        val value = get(key) ?: return null
+        if (enumClass.isInstance(value)) return enumClass.cast(value)
+
+        val str = value.toString()
+        if (str.isEmpty()) return null
+
+        val normalized = String(CharArray(str.length) { i ->
+            when (val c = str[i]) {
+                ' ', '-' -> '_'
+                else -> c.uppercaseChar()
+            }
+        })
+        return enumClass.enumConstants.firstOrNull { it.name == normalized }
+    }
+
+
+    fun <T : Enum<T>> getEnum(key: String, default: T): T = getEnum(key, default.javaClass) ?: default
 }

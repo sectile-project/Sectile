@@ -38,7 +38,7 @@
             <option value="$PROJECT_DIR$/kernel/api" />
             <option value="$PROJECT_DIR$/kernel/micro" />
             <option value="$PROJECT_DIR$/launcher" />
-            <option value="$PROJECT_DIR$/launcher/boostrap" />
+            <option value="$PROJECT_DIR$/launcher/boot" />
             <option value="$PROJECT_DIR$/launcher/debug" />
             <option value="$PROJECT_DIR$/launcher/isolated" />
             <option value="$PROJECT_DIR$/networking" />

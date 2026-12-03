@@ -7,7 +7,6 @@ import dev.sectile.network.api.player.stage.StepDecision
 import dev.sectile.network.api.player.stage.StepPoint
 import dev.sectile.network.internal.auth.TestLogger
 import dev.sectile.network.internal.config.AuthConfig
-import dev.sectile.network.internal.config.AuthMode
 import dev.sectile.network.internal.config.NetworkConfig
 import dev.sectile.network.protocol.connection.inbound.ConnectPacket
 import org.junit.jupiter.api.AfterEach
@@ -63,7 +62,7 @@ class StageExtensionsTest {
             StepDecision.Continue
         }
 
-        context.runPacketSteps(ConnectionStage.HANDSHAKE, ConnectPacket(), listOf(RecordingStep("first")))
+        context.runPacketSteps(ConnectionStage.HANDSHAKE, ConnectPacket(), arrayOf(RecordingStep("first")))
 
         assertEquals(listOf(HookPhase.BEFORE, HookPhase.AFTER), phases)
         assertEquals(StepPoint(ConnectionStage.HANDSHAKE, "first"), points.first())
@@ -81,7 +80,7 @@ class StageExtensionsTest {
         context.runPacketSteps(
             ConnectionStage.HANDSHAKE,
             ConnectPacket(),
-            listOf(RecordingStep("first"), RecordingStep("second")),
+            arrayOf(RecordingStep("first"), RecordingStep("second")),
         )
 
         assertEquals(listOf("first", "second"), steps)
@@ -97,7 +96,7 @@ class StageExtensionsTest {
         }
 
         context.login.username = "sectile"
-        context.runPacketSteps(ConnectionStage.AUTHENTICATION, ConnectPacket(), listOf(RecordingStep("token")))
+        context.runPacketSteps(ConnectionStage.AUTHENTICATION, ConnectPacket(), arrayOf(RecordingStep("token")))
 
         assertEquals("sectile", snapshot)
     }
@@ -117,7 +116,7 @@ class StageExtensionsTest {
         context.runPacketSteps(
             ConnectionStage.HANDSHAKE,
             ConnectPacket(),
-            listOf(RecordingStep("first"), RecordingStep("second") { reached += "second" }),
+            arrayOf(RecordingStep("first"), RecordingStep("second") { reached += "second" }),
         )
 
         assertEquals("client.general.disconnect.banned", connection.disconnectReason)
@@ -130,7 +129,7 @@ class StageExtensionsTest {
             StepDecision.Redirect(ConnectionStage.PRE_LOGIN)
         }
 
-        context.runPacketSteps(ConnectionStage.HANDSHAKE, ConnectPacket(), listOf(RecordingStep("first")))
+        context.runPacketSteps(ConnectionStage.HANDSHAKE, ConnectPacket(), arrayOf(RecordingStep("first")))
 
         assertEquals(ConnectionStage.PRE_LOGIN, connection.stage)
     }
@@ -148,13 +147,58 @@ class StageExtensionsTest {
         context.runPacketSteps(
             ConnectionStage.HANDSHAKE,
             ConnectPacket(),
-            listOf(RecordingStep("first"), RecordingStep("second") { reached += "second" }),
+            arrayOf(RecordingStep("first"), RecordingStep("second") { reached += "second" }),
         )
 
         // The pipeline is paused: the second step did not run yet.
         assertEquals(listOf<String>(), reached)
 
         held!!.resume(StepDecision.Continue)
+
+        assertEquals(listOf("second"), reached)
+    }
+
+    @Test
+    fun `a resumed hold still executes subsequent hooks in the same phase`() {
+        val reached = mutableListOf<String>()
+        var held: StepContext? = null
+
+        StageHooks.after(StepPoint(ConnectionStage.HANDSHAKE, "first")) { ctx ->
+            held = ctx
+            StepDecision.Hold
+        }
+        StageHooks.after(StepPoint(ConnectionStage.HANDSHAKE, "first")) {
+            reached += "hook2"
+            StepDecision.Continue
+        }
+
+        context.runPacketSteps(
+            ConnectionStage.HANDSHAKE,
+            ConnectPacket(),
+            arrayOf(RecordingStep("first"), RecordingStep("second") { reached += "second" }),
+        )
+
+        assertEquals(listOf<String>(), reached)
+
+        held!!.resume(StepDecision.Continue)
+
+        assertEquals(listOf("hook2", "second"), reached)
+    }
+
+    @Test
+    fun `an early resume before returning Hold continues without hanging`() {
+        val reached = mutableListOf<String>()
+
+        StageHooks.after(StepPoint(ConnectionStage.HANDSHAKE, "first")) { ctx ->
+            ctx.resume(StepDecision.Continue)
+            StepDecision.Hold
+        }
+
+        context.runPacketSteps(
+            ConnectionStage.HANDSHAKE,
+            ConnectPacket(),
+            arrayOf(RecordingStep("first"), RecordingStep("second") { reached += "second" }),
+        )
 
         assertEquals(listOf("second"), reached)
     }
@@ -168,7 +212,7 @@ class StageExtensionsTest {
             StepDecision.Hold
         }
 
-        context.runPacketSteps(ConnectionStage.HANDSHAKE, ConnectPacket(), listOf(RecordingStep("first")))
+        context.runPacketSteps(ConnectionStage.HANDSHAKE, ConnectPacket(), arrayOf(RecordingStep("first")))
 
         held!!.resume(StepDecision.Reject("client.general.disconnect.banned"))
 
@@ -186,7 +230,7 @@ class StageExtensionsTest {
         context.runPacketSteps(
             ConnectionStage.HANDSHAKE,
             ConnectPacket(),
-            listOf(RecordingStep("first") { reached += "first" }),
+            arrayOf(RecordingStep("first") { reached += "first" }),
         )
 
         assertEquals(listOf<String>(), reached)
@@ -199,7 +243,7 @@ class StageExtensionsTest {
 
     @Test
     fun `a requested transition is committed when the step finishes`() {
-        val steps = listOf(
+        val steps: Array<StagePacketStep<ConnectPacket>> = arrayOf(
             RequestingStep("first", ConnectionStage.PASSWORD),
             RecordingStep("second"),
         )
@@ -217,7 +261,7 @@ class StageExtensionsTest {
             StepDecision.Reject("client.general.disconnect.banned")
         }
 
-        val steps = listOf(RequestingStep("first", ConnectionStage.PASSWORD))
+        val steps: Array<StagePacketStep<ConnectPacket>> = arrayOf(RequestingStep("first", ConnectionStage.PASSWORD))
 
         context.runPacketSteps(ConnectionStage.HANDSHAKE, ConnectPacket(), steps)
 
@@ -273,7 +317,7 @@ class StageExtensionsTest {
             serverName = "test",
             motd = "test",
             maxPlayers = 10,
-            auth = AuthConfig(AuthMode.INSECURE, null, null, null, null, null),
+            auth = AuthConfig(false, null, null, null, null, null),
         ),
         logger = TestLogger(),
         authExecutor = directExecutor(),

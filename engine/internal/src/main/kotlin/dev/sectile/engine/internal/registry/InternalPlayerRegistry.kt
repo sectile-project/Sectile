@@ -4,7 +4,6 @@ import dev.sectile.engine.api.player.Player
 import dev.sectile.engine.api.player.PlayerRegistry
 import dev.sectile.network.api.player.connection.PlayerConnection
 import java.util.*
-import java.util.Locale.getDefault
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -13,9 +12,11 @@ object InternalPlayerRegistry : PlayerRegistry {
     private val BY_UUID = ConcurrentHashMap<UUID, Player>()
 
     fun register(player: Player) {
-        player.connection
+        val previous = BY_UUID.put(player.uuid, player)
+        if (previous != null) {
+            PLAYERS.remove(previous)
+        }
         PLAYERS.add(player)
-        BY_UUID[player.uuid] = player
     }
 
     fun unregister(player: Player) {
@@ -34,11 +35,10 @@ object InternalPlayerRegistry : PlayerRegistry {
     override fun byName(name: String): Player? {
         var found: Player? = null
         var delta = Int.MAX_VALUE
-        val lowerName = name.lowercase(getDefault())
 
         for (player in PLAYERS) {
-            if (player.name.lowercase(getDefault()).startsWith(lowerName)) {
-                val curDelta = player.name.length - lowerName.length
+            if (player.name.startsWith(name, ignoreCase = true)) {
+                val curDelta = player.name.length - name.length
                 if (curDelta < delta) {
                     found = player
                     delta = curDelta

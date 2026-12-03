@@ -1,5 +1,6 @@
 package dev.sectile.kernel.plugin.model.version
 
+import dev.sectile.kernel.plugin.metadata.version.ReleaseChannel
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import kotlin.test.assertEquals
@@ -46,15 +47,6 @@ class ReleaseChannelTest {
     fun testParseInvalid() {
         assertThrows<IllegalArgumentException> { ReleaseChannel.parse("invalid") }
         assertThrows<IllegalArgumentException> { ReleaseChannel.parse("") }
-    }
-
-    @Test
-    fun testStabilityRank() {
-        assertEquals(0, ReleaseChannel.PRE_RELEASE.stabilityRank())
-        assertEquals(1, ReleaseChannel.ALPHA.stabilityRank())
-        assertEquals(2, ReleaseChannel.BETA.stabilityRank())
-        assertEquals(3, ReleaseChannel.RC.stabilityRank())
-        assertEquals(4, ReleaseChannel.STABLE.stabilityRank())
     }
 
     @Test

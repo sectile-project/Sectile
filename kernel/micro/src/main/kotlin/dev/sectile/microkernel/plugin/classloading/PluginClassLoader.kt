@@ -1,23 +1,39 @@
 package dev.sectile.microkernel.plugin.classloading
 
-import dev.sectile.kernel.plugin.model.PluginId
+import dev.sectile.kernel.plugin.metadata.PluginId
 import dev.sectile.microkernel.Microkernel
 import dev.sectile.microkernel.plugin.scope.KernelPluginScope
-import dev.sectile.microkernel.plugin.scope.PluginsScopeContainer
 import java.net.URL
 import java.net.URLClassLoader
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicBoolean
 
+/**
+ * Isolated classloader for a single loaded plugin (or its short-lived `@Bootstrap` phase).
+ *
+ * Class lookup order:
+ * 1. Classes already loaded by this classloader (`findLoadedClass`).
+ * 2. Shared public API parent (`parentClassLoader` — JDK, Kotlin stdlib, and public API modules).
+ * 3. Declared dependency plugins (`dependencyClassLoaders`) with cycle protection.
+ * 4. This plugin's own staged JAR and resolved `@Bootstrap` libraries (`findClass`).
+ *
+ * Owns the plugin's [KernelPluginScope] directly via [scope] and [scopeLock] (kept separate from
+ * `getClassLoadingLock` to avoid lock contention with parallel class loading), guaranteeing atomic
+ * teardown and preventing scope resurrection once [close] begins.
+ */
 internal class PluginClassLoader(
     val id: PluginId,
     urls: Array<URL>,
-    private val dependencyClassLoaders: List<ClassLoader>,
+    private val dependencyClassLoaders: Array<ClassLoader>,
     parentClassLoader: ClassLoader,
     private val stagedJarPath: Path? = null,
 ) : URLClassLoader(id.toString(), urls, parentClassLoader) {
     private val closed = AtomicBoolean(false)
+    private val scopeLock = Any()
+
+    @Volatile
+    private var scope: KernelPluginScope? = null
 
     internal val isClosed: Boolean
         get() = closed.get()
@@ -28,14 +44,33 @@ internal class PluginClassLoader(
         }
     }
 
-    override fun close() {
-        if (!closed.compareAndSet(false, true)) {
-            return
+    internal fun currentScopeOrNull(): KernelPluginScope? = if (isClosed) null else scope
+
+    internal fun getOrCreateScope(factory: () -> KernelPluginScope): KernelPluginScope {
+        if (isClosed) {
+            throw IllegalStateException("Attempted to acquire a plugin scope from closed plugin classloader: $id")
         }
-        val scope = PluginsScopeContainer.removeScope(this)
-        if (scope is KernelPluginScope) {
+        scope?.let { existing ->
+            if (!isClosed) return existing
+        }
+        return synchronized(scopeLock) {
+            if (isClosed) {
+                throw IllegalStateException("Attempted to acquire a plugin scope from closed plugin classloader: $id")
+            }
+            scope ?: factory().also { scope = it }
+        }
+    }
+
+    override fun close() {
+        val currentScope = synchronized(scopeLock) {
+            if (!closed.compareAndSet(false, true)) {
+                return
+            }
+            scope.also { scope = null }
+        }
+        if (currentScope != null) {
             runCatching {
-                scope.close()
+                currentScope.close()
             }.onFailure {
                 Microkernel.instance.rootLogger.error("Failed to close scope for id: $id", it)
             }

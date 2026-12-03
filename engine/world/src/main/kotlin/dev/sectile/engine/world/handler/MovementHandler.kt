@@ -26,17 +26,35 @@ object MovementHandler : PacketHandler {
         val hasLook = (nullBits and 0x10) != 0
         if (!hasPosition && !hasLook) return
 
+        var x = 0.0
+        var y = 0.0
+        var z = 0.0
         if (hasPosition) {
             buffer.skipTo(base + MOVEMENT_ABS_POS_OFFSET)
-            player.x = buffer.readDouble()
-            player.y = buffer.readDouble()
-            player.z = buffer.readDouble()
+            x = buffer.readDouble()
+            y = buffer.readDouble()
+            z = buffer.readDouble()
+            if (!x.isFinite() || !y.isFinite() || !z.isFinite()) return
+        }
+
+        var yaw = 0.0f
+        var pitch = 0.0f
+        if (hasLook) {
+            buffer.skipTo(base + MOVEMENT_LOOK_OFFSET)
+            yaw = buffer.readFloat()
+            pitch = buffer.readFloat()
+            if (!yaw.isFinite() || !pitch.isFinite()) return
+        }
+
+        if (hasPosition) {
+            player.x = x
+            player.y = y
+            player.z = z
         }
 
         if (hasLook) {
-            buffer.skipTo(base + MOVEMENT_LOOK_OFFSET)
-            player.yaw = buffer.readFloat()
-            player.pitch = buffer.readFloat()
+            player.yaw = yaw
+            player.pitch = pitch
         }
     }
 }

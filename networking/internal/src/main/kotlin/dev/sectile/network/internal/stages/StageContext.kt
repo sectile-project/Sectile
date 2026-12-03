@@ -14,6 +14,7 @@ import dev.sectile.network.api.player.stage.StepDecision
 import dev.sectile.network.api.player.stage.StepPoint
 import dev.sectile.network.internal.config.NetworkConfig
 import dev.sectile.network.internal.player.DisconnectSupport
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Per connection runtime context shared by every stage and every step.
@@ -51,10 +52,6 @@ internal class StageContext(
     /** Stage the current step asked to move to, committed when the step finishes. */
     private var requestedStage: ConnectionStage? = null
 
-    /** Continuation of a pipeline paused by an extension. */
-    @Volatile
-    private var heldContinuation: ((StepDecision) -> Unit)? = null
-
     /** Read-only view of the login state handed to the extensions. */
     private val loginSnapshot: LoginSnapshot = object : LoginSnapshot {
         override val uuid get() = login.uuid
@@ -62,12 +59,8 @@ internal class StageContext(
         override val identitySubject get() = login.identitySubject
         override val identityToken get() = login.identityToken
         override val accessToken get() = login.accessToken
-        override val authenticated get() = config.auth.authenticated
+        override val authenticated get() = config.auth.online
     }
-
-    // ---------------------------------------------------------------------------------------
-    // Stage transitions
-    // ---------------------------------------------------------------------------------------
 
     /**
      * Moves the connection to [stage] and runs the entry steps of that stage.
@@ -196,22 +189,77 @@ internal class StageContext(
      * @param continuation what to do when the extensions let the pipeline continue.
      */
     private fun notifyExtensions(point: StepPoint, phase: HookPhase, continuation: () -> Unit) {
-        val hooks = StageHooks.hooksAt(point, phase) + StageHooks.globalHooks(phase)
+        val pointHooks = StageHooks.hooksAt(point, phase)
+        val globalHooks = StageHooks.globalHooks(phase)
 
-        for (hook in hooks) {
-            val decision = hook.onStep(HookContextView(point, phase))
-            if (decision == StepDecision.Continue) continue
-
-            if (decision is StepDecision.Hold) {
-                heldContinuation = { held -> applyDecision(held, point, continuation) }
-                return
-            }
-
-            applyDecision(decision, point, continuation)
+        if (pointHooks.isEmpty() && globalHooks.isEmpty()) {
+            continuation()
             return
         }
 
-        applyDecision(StepDecision.Continue, point, continuation)
+        val hooks = when {
+            globalHooks.isEmpty() -> pointHooks
+            pointHooks.isEmpty() -> globalHooks
+            else -> ArrayList<dev.sectile.network.api.player.stage.StageHook>(pointHooks.size + globalHooks.size).apply {
+                addAll(pointHooks)
+                addAll(globalHooks)
+            }
+        }
+
+        runHooks(hooks, 0, point, phase, continuation)
+    }
+
+    private fun runHooks(
+        hooks: List<dev.sectile.network.api.player.stage.StageHook>,
+        startIndex: Int,
+        point: StepPoint,
+        phase: HookPhase,
+        continuation: () -> Unit,
+    ) {
+        var i = startIndex
+        while (i < hooks.size) {
+            val nextIndex = i + 1
+            val slot = HoldSlot { heldDecision ->
+                connection.execute {
+                    if (!connection.isOnline()) return@execute
+                    applyDecision(heldDecision, point) {
+                        runHooks(hooks, nextIndex, point, phase, continuation)
+                    }
+                }
+            }
+
+            val decision = try {
+                hooks[i].onStep(HookContextView(point, phase, slot))
+            } catch (e: Exception) {
+                logger.warn("[${connection.getIp()}] Stage hook failed at $point ($phase): ${e.javaClass.simpleName}: ${e.message}")
+                requestedStage = null
+                reject(ConnectionCloseCode.CRASH, "server.general.disconnect.hookError")
+                return
+            }
+
+            when (decision) {
+                StepDecision.Continue -> {
+                    i = nextIndex
+                }
+
+                is StepDecision.Hold -> {
+                    val early = slot.onHoldReturned()
+                    if (early != null) {
+                        applyDecision(early, point) {
+                            runHooks(hooks, nextIndex, point, phase, continuation)
+                        }
+                    }
+                    return
+                }
+
+                else -> {
+                    applyDecision(decision, point, continuation)
+                    return
+                }
+            }
+        }
+
+        continuation()
     }
 
     /**
@@ -235,21 +283,72 @@ internal class StageContext(
                 enterStage(decision.stage)
             }
 
-            is StepDecision.Hold -> heldContinuation = { held -> applyDecision(held, point, continuation) }
+            is StepDecision.Hold -> {
+                logger.warn("[${connection.getIp()}] Ignoring nested Hold decision at $point")
+            }
         }
     }
 
-    /** Resumes a pipeline that an extension paused. */
-    private fun resumeHeld(decision: StepDecision) {
-        val held = heldContinuation ?: return
-        heldContinuation = null
-        held(decision)
+    /** Atomic latch preventing lost-wakeup and double-resume races around [StepDecision.Hold]. */
+    private class HoldSlot(
+        private val resumeNext: (StepDecision) -> Unit,
+    ) {
+        private sealed interface State {
+            data object PendingReturn : State
+            data object Parked : State
+            data class EarlyDecision(val decision: StepDecision) : State
+            data object Done : State
+        }
+
+        private val state = AtomicReference<State>(State.PendingReturn)
+
+        fun onHoldReturned(): StepDecision? {
+            while (true) {
+                when (val current = state.get()) {
+                    State.PendingReturn -> {
+                        if (state.compareAndSet(State.PendingReturn, State.Parked)) {
+                            return null
+                        }
+                    }
+
+                    is State.EarlyDecision -> {
+                        if (state.compareAndSet(current, State.Done)) {
+                            return current.decision
+                        }
+                    }
+
+                    State.Parked, State.Done -> return null
+                }
+            }
+        }
+
+        fun resume(decision: StepDecision) {
+            while (true) {
+                when (val current = state.get()) {
+                    State.PendingReturn -> {
+                        if (state.compareAndSet(State.PendingReturn, State.EarlyDecision(decision))) {
+                            return
+                        }
+                    }
+
+                    State.Parked -> {
+                        if (state.compareAndSet(State.Parked, State.Done)) {
+                            resumeNext(decision)
+                            return
+                        }
+                    }
+
+                    is State.EarlyDecision, State.Done -> return
+                }
+            }
+        }
     }
 
     /** Read-only view of the connection handed to the extensions. */
     private inner class HookContextView(
         override val point: StepPoint,
         override val phase: HookPhase,
+        private val holdSlot: HoldSlot,
     ) : StepContext {
 
         override val connection: PlayerConnection
@@ -258,7 +357,7 @@ internal class StageContext(
         override val login: LoginSnapshot
             get() = this@StageContext.loginSnapshot
 
-        override fun resume(decision: StepDecision) = resumeHeld(decision)
+        override fun resume(decision: StepDecision) = holdSlot.resume(decision)
     }
 
     /**

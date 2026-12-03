@@ -33,7 +33,7 @@ internal object LoginCompletionStep : StageStep {
             username = playerName,
             identityToken = state.identityToken,
             accessToken = state.accessToken,
-            authenticated = context.config.auth.authenticated,
+            authenticated = context.config.auth.online,
         )
 
         context.logger.info("[${connection.getIp()}] Login complete for $playerName ($playerUuid)")

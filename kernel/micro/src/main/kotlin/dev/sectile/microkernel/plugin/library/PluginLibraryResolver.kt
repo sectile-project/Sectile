@@ -1,10 +1,9 @@
 package dev.sectile.microkernel.plugin.library
 
-import dev.sectile.kernel.plugin.library.Dependency
-import dev.sectile.kernel.plugin.library.LibrariesRequest
-import dev.sectile.kernel.plugin.library.Repository
+import dev.sectile.kernel.plugin.metadata.library.Dependency
+import dev.sectile.kernel.plugin.metadata.library.LibrariesRequest
+import dev.sectile.kernel.plugin.metadata.library.Repository
 import dev.sectile.microkernel.plugin.library.exception.PluginLibraryResolutionException
-import dev.sectile.microkernel.plugin.validation.JarValidator.isValidJarFile
 import java.net.URI
 import java.net.URL
 import java.net.http.HttpClient
@@ -16,6 +15,7 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.ZipFile
 
 class PluginLibraryResolver(
     private val libraryPathResolver: LibraryPathResolver,
@@ -39,7 +39,7 @@ class PluginLibraryResolver(
 
         val repositories =
             request.requestedRepositories.ifEmpty {
-                linkedSetOf(Repository.MAVEN_CENTRAL)
+                listOf(Repository.MAVEN_CENTRAL)
             }
 
         return dependencies.map { dependency ->
@@ -53,14 +53,14 @@ class PluginLibraryResolver(
     ): Path {
         val dependencyPath = libraryPathResolver.resolveDependencyFilePath(dependency)
 
-        if (isValidJarFile(dependencyPath)) {
+        if (isValidJar(dependencyPath)) {
             return dependencyPath
         }
 
         val lock = locks.computeIfAbsent(dependencyPath) { Any() }
         synchronized(lock) {
             try {
-                if (isValidJarFile(dependencyPath)) {
+                if (isValidJar(dependencyPath)) {
                     return dependencyPath
                 }
                 return tryDownloadFromRepositories(dependencyPath, repositories, dependency)
@@ -139,7 +139,7 @@ class PluginLibraryResolver(
             )
         }
 
-        if (!isValidJarFile(destination)) {
+        if (!isValidJar(destination)) {
             throw PluginLibraryResolutionException(
                 "Downloaded file is not a valid jar: $uri into $destination",
             )
@@ -163,6 +163,15 @@ class PluginLibraryResolver(
                 destination,
                 StandardCopyOption.REPLACE_EXISTING,
             )
+        }
+    }
+
+    private fun isValidJar(path: Path): Boolean {
+        return Files.isRegularFile(path) && try {
+            if (Files.size(path) <= 0L) return false
+            ZipFile(path.toFile()).use { true }
+        } catch (_: Exception) {
+            false
         }
     }
 }

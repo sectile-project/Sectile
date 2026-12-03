@@ -5,7 +5,7 @@ import dev.sectile.kernel.scheduler.Scheduler
 import dev.sectile.kernel.scheduler.Task
 import dev.sectile.kernel.scheduler.exception.SchedulerClosedException
 import dev.sectile.microkernel.plugin.classloading.PluginClassLoader
-import dev.sectile.microkernel.plugin.lifecycle.runtime.withPluginClassLoader
+import dev.sectile.microkernel.plugin.runtime.withPluginClassLoader
 import dev.sectile.microkernel.scheduler.DefaultTask
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService

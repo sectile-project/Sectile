@@ -1,10 +1,11 @@
 package dev.sectile.microkernel.plugin.scope
 
-import dev.sectile.kernel.plugin.model.PluginId
+import dev.sectile.kernel.plugin.metadata.PluginId
 import dev.sectile.kernel.plugin.scope.PluginScope
 import dev.sectile.kernel.plugin.scope.PluginScopeFactory
 import dev.sectile.kernel.plugin.scope.provider.DependencyProvider
 import dev.sectile.microkernel.plugin.classloading.PluginClassLoader
+import java.util.Arrays
 import java.util.concurrent.CopyOnWriteArrayList
 
 object KernelPluginScopeFactory : PluginScopeFactory {
@@ -12,6 +13,10 @@ object KernelPluginScopeFactory : PluginScopeFactory {
 
     fun registerDefaultProvider(factory: () -> DependencyProvider<*>) {
         defaultDependencyProviders.add(factory)
+    }
+
+    fun registerDefaultProviders(vararg providers: () -> DependencyProvider<*>) {
+        defaultDependencyProviders.addAll(Arrays.asList(*providers))
     }
 
     override fun acquire(): PluginScope {
@@ -23,32 +28,33 @@ object KernelPluginScopeFactory : PluginScopeFactory {
     }
 
     override fun acquire(owner: Any): PluginScope {
+        return acquireOrNull(owner) ?: acquire()
+    }
+
+    override fun acquireOrNull(owner: Any): PluginScope? {
         val ownerLoader = owner.javaClass.classLoader
         if (ownerLoader is PluginClassLoader) {
-            return acquire(ownerLoader)
+            return getScopeFrom(ownerLoader)
         }
-        return acquire()
+
+        val classLoader = Thread.currentThread().contextClassLoader
+        if (classLoader is PluginClassLoader) {
+            return getScopeFrom(classLoader)
+        }
+        return null
     }
 
     override fun acquire(classLoader: ClassLoader): PluginScope {
         if (classLoader !is PluginClassLoader) {
             throw IllegalStateException("Attempted to acquire a plugin scope from non-plugin classloader: $classLoader")
         }
-        if (classLoader.isClosed) {
-            throw IllegalStateException("Attempted to acquire a plugin scope from closed plugin classloader: ${classLoader.id}")
-        }
-        val scope = PluginsScopeContainer.getOrCreateScope(classLoader) { create(classLoader.id) }
-        if (classLoader.isClosed) {
-            PluginsScopeContainer.removeScope(classLoader)
-            if (scope is KernelPluginScope) {
-                runCatching { scope.close() }
-            }
-            throw IllegalStateException("Attempted to acquire a plugin scope from closed plugin classloader: ${classLoader.id}")
-        }
-        return scope
+        return getScopeFrom(classLoader)
     }
 
-    internal fun create(pluginId: PluginId? = null): PluginScope {
+    private fun getScopeFrom(classLoader: PluginClassLoader): KernelPluginScope =
+        classLoader.getOrCreateScope { create(classLoader.id) }
+
+    private fun create(pluginId: PluginId? = null): KernelPluginScope {
         val scope = KernelPluginScope(pluginId)
         defaultDependencyProviders.forEach { factory -> scope.put(factory()) }
         return scope

@@ -1,7 +1,5 @@
 package dev.sectile.network.internal.config
 
-import java.time.Duration
-
 class NetworkConfig(
     val host: String,
     val port: Int,
@@ -9,8 +7,8 @@ class NetworkConfig(
     val threadCount: Int,
 
     val zstdCompressionLevel: Int,
-    val readTimeoutSeconds: Int,
-    val playTimeoutSeconds: Int,
+    val readTimeoutSeconds: Long,
+    val playTimeoutSeconds: Long,
 
     val reuseAddress: Boolean,
 
@@ -26,7 +24,4 @@ class NetworkConfig(
 
     val rateLimitEnabled: Boolean
         get() = rateLimitBurst > 0 && rateLimitPacketsPerSecond > 0
-
-    val readTimeout: Duration
-        get() = Duration.ofSeconds(readTimeoutSeconds.toLong())
 }

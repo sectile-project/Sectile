@@ -6,7 +6,7 @@ import dev.sectile.kernel.scheduler.tick.TickDrivenScheduler
 import dev.sectile.kernel.scheduler.tick.Ticks
 import dev.sectile.kernel.scheduler.tick.toTicks
 import dev.sectile.microkernel.plugin.classloading.PluginClassLoader
-import dev.sectile.microkernel.plugin.lifecycle.runtime.withPluginClassLoader
+import dev.sectile.microkernel.plugin.runtime.withPluginClassLoader
 import dev.sectile.microkernel.scheduler.DefaultTask
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong

@@ -1,7 +1,7 @@
 package dev.sectile.microkernel.plugin.library
 
-import dev.sectile.kernel.plugin.library.Dependency
-import dev.sectile.kernel.plugin.library.Repository
+import dev.sectile.kernel.plugin.metadata.library.Dependency
+import dev.sectile.kernel.plugin.metadata.library.Repository
 import java.net.URI
 import java.nio.file.Path
 

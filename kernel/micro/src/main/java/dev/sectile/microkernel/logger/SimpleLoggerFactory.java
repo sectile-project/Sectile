@@ -18,8 +18,7 @@ public class SimpleLoggerFactory implements LoggerFactory {
     return new WrappedLogger(
         defaultLogger,
         prefix.endsWith(" ") ? prefix : prefix + " ",
-        "",
-        defaultLogger.getLoggerFormatter());
+        "", defaultLogger.getLoggerFormatter());
   }
 
   @Override

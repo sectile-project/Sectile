@@ -2,6 +2,7 @@ package dev.sectile.plugin.debug
 
 import dev.sectile.kernel.config.ConfigSection
 import dev.sectile.kernel.config.ConfigServiceRegistry
+import dev.sectile.sdk.config.getDuration
 import kotlin.time.Duration.Companion.seconds
 
 fun loadConfig(): DebugConfig = DebugConfig(ConfigServiceRegistry["yaml"].createIfAbsentAndLoad("config"))

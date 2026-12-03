@@ -33,7 +33,10 @@ class DiscordLogger(
 
     override fun error(message: String) = infoLevel(config.error, message)
 
-    override fun error(message: String, throwable: Throwable) = infoLevel(config.debug, message)
+    override fun error(message: String, throwable: Throwable) {
+        val fullMessage = "$message (${throwable.javaClass.simpleName}: ${throwable.message ?: "no message"})"
+        infoLevel(config.error, fullMessage)
+    }
 
     private fun createMessage(message: String, title: String, description: String, url: String): DiscordMessage {
         val placeholders =

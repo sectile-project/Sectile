@@ -5,6 +5,6 @@ import kotlin.reflect.KClass
 
 fun Any.logger(): Logger = Kernel.loggerFactory.acquire(this)
 
-fun KClass<*>.logger(): Logger = Kernel.loggerFactory.acquire(this)
+fun KClass<*>.logger(): Logger = Kernel.loggerFactory.acquire(this.java)
 
-inline fun <reified T : Any> logger(): Logger = Kernel.loggerFactory.acquire(T::class)
+inline fun <reified T : Any> logger(): Logger = Kernel.loggerFactory.acquire(T::class.java)

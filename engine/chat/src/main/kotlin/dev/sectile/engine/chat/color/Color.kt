@@ -9,6 +9,8 @@ value class Color private constructor(
     val blue: Int get() = rgb and 0xFF
 
     companion object {
+        private const val HEX_DIGITS = "0123456789ABCDEF"
+
         val BLACK = rgb(0, 0, 0)
         val DARK_BLUE = rgb(0, 0, 170)
         val DARK_GREEN = rgb(0, 170, 0)
@@ -73,5 +75,15 @@ value class Color private constructor(
         return "${hsl[0]}, ${hsl[1]}, ${hsl[2]}"
     }
 
-    fun toHex(): String = String.format("#%06X", rgb)
+    fun toHex(): String {
+        val chars = CharArray(7)
+        chars[0] = '#'
+        chars[1] = HEX_DIGITS[(rgb ushr 20) and 0xF]
+        chars[2] = HEX_DIGITS[(rgb ushr 16) and 0xF]
+        chars[3] = HEX_DIGITS[(rgb ushr 12) and 0xF]
+        chars[4] = HEX_DIGITS[(rgb ushr 8) and 0xF]
+        chars[5] = HEX_DIGITS[(rgb ushr 4) and 0xF]
+        chars[6] = HEX_DIGITS[rgb and 0xF]
+        return String(chars)
+    }
 }

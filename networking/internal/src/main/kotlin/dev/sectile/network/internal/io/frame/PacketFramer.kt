@@ -12,6 +12,7 @@ import io.netty.buffer.ByteBuf
 import io.netty.buffer.PooledByteBufAllocator
 import io.netty.buffer.Unpooled
 import io.netty.util.concurrent.FastThreadLocal
+import io.netty.util.concurrent.FastThreadLocalThread
 
 object PacketFramer {
 
@@ -93,9 +94,9 @@ object PacketFramer {
         }
 
         val initialCapacity = if (packet.size() > 0) packet.size() else DEFAULT_INITIAL_CAPACITY
-        // Direct buffer required by Zstd ByteBuffer compression; reused per thread when not re-entrant.
-        val scratchState = scratchThreadLocal.get()
-        val useThreadLocal = !scratchState.inUse
+        // Direct buffer required by Zstd ByteBuffer compression; reused per FastThreadLocalThread when not re-entrant.
+        val scratchState = if (Thread.currentThread() is FastThreadLocalThread) scratchThreadLocal.get() else null
+        val useThreadLocal = scratchState != null && !scratchState.inUse
         val payloadBuf = if (useThreadLocal) {
             acquireScratch(scratchState, initialCapacity)
         } else {
@@ -121,12 +122,15 @@ object PacketFramer {
                 maxCompressedSize,
             )
 
-            if (compressedSize > QuicProtocol.MAX_PACKET_SIZE) {
+            if (compressedSize > definition.maxSize || compressedSize > QuicProtocol.MAX_PACKET_SIZE) {
                 throw ProtocolException("Compressed packet too large: $compressedSize")
             }
 
             out.writerIndex(payloadStart + compressedSize)
             out.setIntLE(lengthIndex, compressedSize)
+        } catch (t: Throwable) {
+            out.writerIndex(lengthIndex)
+            throw t
         } finally {
             if (useThreadLocal) {
                 releaseScratch(scratchState, payloadBuf)

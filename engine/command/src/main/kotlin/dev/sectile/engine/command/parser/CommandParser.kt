@@ -21,8 +21,19 @@ internal object CommandParser {
         var currentCommand = rootCommand
         var index = 1
 
+        val rootPermission = currentCommand.permission
+        if (rootPermission.isNotEmpty() && !sender.hasPermission(rootPermission)) {
+            sender.receiveMessage("You do not have permission to execute this command.")
+            return false
+        }
+
         while (index < tokens.size && !isLongOption(tokens[index])) {
             val sub = currentCommand.findSubcommand(tokens[index]) ?: break
+            val subPermission = sub.permission
+            if (subPermission.isNotEmpty() && !sender.hasPermission(subPermission)) {
+                sender.receiveMessage("You do not have permission to execute this command.")
+                return false
+            }
             currentCommand = sub
             index++
         }

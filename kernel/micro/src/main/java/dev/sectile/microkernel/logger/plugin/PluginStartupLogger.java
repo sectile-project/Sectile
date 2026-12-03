@@ -1,5 +1,6 @@
 package dev.sectile.microkernel.logger.plugin;
 
+
 import dev.sectile.kernel.logger.LogLevel;
 import dev.sectile.kernel.logger.Logger;
 import dev.sectile.kernel.logger.LoggerFormatter;
@@ -26,15 +27,18 @@ public final class PluginStartupLogger implements Logger {
   private final Logger initialLogger;
   private final ArrayDeque<LogEntry> entries;
   private final KernelPluginConfig.Logging.Strategy strategy;
+  private final String prefix;
 
   private int skippedLines = 0;
+  private volatile boolean passthrough = false;
 
-  public PluginStartupLogger(final Logger initialLogger) {
+  public PluginStartupLogger(final Logger initialLogger, final String prefix) {
     final KernelPluginConfig.Logging logging =
-        Microkernel.Companion.getInstance().getPluginConfig().getLogging();
+      Microkernel.Companion.getInstance().getPluginConfig().getLogging();
     this.entries = new ArrayDeque<>(logging.getBufferInitialCapacity());
     this.maxLines = logging.getBufferMaxLines();
     this.strategy = logging.getOverFlowStrategy();
+    this.prefix = prefix;
     this.initialLogger = initialLogger;
   }
 
@@ -45,6 +49,10 @@ public final class PluginStartupLogger implements Logger {
 
   public Logger getInitialLogger() {
     return initialLogger;
+  }
+
+  public String getPrefix() {
+    return prefix;
   }
 
   @Override
@@ -74,7 +82,15 @@ public final class PluginStartupLogger implements Logger {
 
   @Override
   public void error(final @NotNull String message, final @NotNull Throwable throwable) {
+    if (passthrough) {
+      initialLogger.error(prefix + message, throwable);
+      return;
+    }
     synchronized (lock) {
+      if (passthrough) {
+        initialLogger.error(prefix + message, throwable);
+        return;
+      }
       insertLineInternal(message, LogLevel.ERROR);
       addStacktraceRecursive(throwable, false);
     }
@@ -107,7 +123,7 @@ public final class PluginStartupLogger implements Logger {
 
   @Override
   public void error(
-      final @NotNull String message, final @NotNull Throwable throwable, final Object... toFormat) {
+    final @NotNull String message, final @NotNull Throwable throwable, final Object... toFormat) {
     error(getLoggerFormatter().format(message, toFormat), throwable);
   }
 
@@ -134,7 +150,15 @@ public final class PluginStartupLogger implements Logger {
     if (line == null) {
       return;
     }
+    if (passthrough) {
+      initialLogger.log(level, prefix + line);
+      return;
+    }
     synchronized (lock) {
+      if (passthrough) {
+        initialLogger.log(level, prefix + line);
+        return;
+      }
       insertLineInternal(line, level);
     }
   }
@@ -159,25 +183,26 @@ public final class PluginStartupLogger implements Logger {
     }
   }
 
-  public void flush() {
+  public void finishStartup() {
     synchronized (lock) {
       flushUnsafe();
+      passthrough = true;
     }
   }
 
   private void flushUnsafe() {
     for (LogEntry entry : entries) {
-      initialLogger.log(entry.level, entry.message);
+      initialLogger.log(entry.level, prefix + entry.message);
     }
 
     if (skippedLines > 0) {
       initialLogger.warn(
-          "Skipped "
-              + skippedLines
-              + " lines. Max: "
-              + maxLines
-              + ". Using the strategy: "
-              + strategy.name());
+        "Skipped "
+          + skippedLines
+          + " lines. Max: "
+          + maxLines
+          + ". Using the strategy: "
+          + strategy.name());
     }
 
     skippedLines = 0;

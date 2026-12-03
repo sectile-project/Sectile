@@ -16,7 +16,7 @@ class PluginClassScannerTest {
         PluginClassScanner(
             pluginAnnotationClass = "dev.sectile.sdk.plugin.annotation.Plugin",
             bootstrapAnnotationClass = "dev.sectile.sdk.plugin.annotation.Bootstrap",
-            bootstrapAnnotationAliasClass = "dev.sectile.sdk.plugin.annotation.Boostrap",
+            bootstrapAnnotationAliasClass = "dev.sectile.sdk.plugin.annotation.bootstrap",
         )
 
     @Test

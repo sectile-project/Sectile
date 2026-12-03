@@ -1,6 +1,6 @@
 package dev.sectile.microkernel.plugin.scope
 
-import dev.sectile.kernel.plugin.model.PluginId
+import dev.sectile.kernel.plugin.metadata.PluginId
 import dev.sectile.kernel.plugin.scope.provider.CloseableDependencyProvider
 import dev.sectile.kernel.plugin.scope.provider.DependencyProvider
 import dev.sectile.microkernel.plugin.classloading.PluginClassLoader
@@ -8,7 +8,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -58,7 +57,7 @@ class PluginScopeTest {
         val loader = PluginClassLoader(
             id = PluginId("test-resurrection"),
             urls = emptyArray(),
-            dependencyClassLoaders = emptyList(),
+            dependencyClassLoaders = emptyArray(),
             parentClassLoader = this::class.java.classLoader,
         )
 
@@ -78,7 +77,9 @@ class PluginScopeTest {
         assertFailsWith<IllegalStateException> {
             KernelPluginScopeFactory.acquire(loader)
         }
-        assertNull(PluginsScopeContainer.removeScope(loader))
+        assertFailsWith<IllegalStateException> {
+            scope.getProvider(String::class.java)
+        }
     }
 
     @Test

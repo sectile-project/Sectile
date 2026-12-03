@@ -485,6 +485,38 @@ class CommandSystemTest {
         assertNull(registry.resolve("myalias"))
     }
 
+    @Test
+    fun `enforces command and subcommand permissions on execution`() {
+        val registry = createRegistry()
+        var rootExecuted = false
+        var subExecuted = false
+
+        registry.register("admin") {
+            permission("sectile.admin")
+            subcommand("reload") {
+                permission("sectile.admin.reload")
+                executes { _, _ -> subExecuted = true }
+            }
+            executes { _, _ -> rootExecuted = true }
+        }
+
+        val noPerms = RecordingSender(permissions = emptySet())
+        assertFalse(registry.execute(noPerms, "admin"))
+        assertFalse(rootExecuted)
+        assertFalse(registry.execute(noPerms, "admin reload"))
+        assertFalse(subExecuted)
+
+        val rootOnly = RecordingSender(permissions = setOf("sectile.admin"))
+        assertTrue(registry.execute(rootOnly, "admin"))
+        assertTrue(rootExecuted)
+        assertFalse(registry.execute(rootOnly, "admin reload"))
+        assertFalse(subExecuted)
+
+        val fullPerms = RecordingSender(permissions = setOf("sectile.admin", "sectile.admin.reload"))
+        assertTrue(registry.execute(fullPerms, "admin reload"))
+        assertTrue(subExecuted)
+    }
+
     private fun createRegistry(): DefaultCommandRegistry = DefaultCommandRegistry(TestLogger)
 
     private fun createPlayer(world: World, username: String): Player = InternalPlayer(

@@ -219,7 +219,7 @@ class NettyReadBuffer(
             val b = readUnsignedByte()
             if (index == 4) {
                 // Only bits 28..31 of the int are valid: the byte must be between 1 and 7.
-                if (b > 7) throw ProtocolFormatException("Invalid varint: trailing byte out of range ($b)")
+                if (b == 0 || b > 7) throw ProtocolFormatException("Invalid varint: trailing byte out of range ($b)")
                 return result or (b shl 28)
             }
             result = result or ((b and 0x7F) shl shift)

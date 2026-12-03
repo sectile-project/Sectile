@@ -17,6 +17,9 @@ class ScopedServiceRegistryProvider(
     private val registrations: MutableList<ScopedRegistration<*>> =
         Collections.synchronizedList(mutableListOf())
 
+    @Volatile
+    private var closed = false
+
     override fun <T : Any> get(type: Class<T>): T? = delegate[type]
 
     override fun <T : Any> all(type: Class<T>): List<T> = delegate.all(type)
@@ -28,8 +31,21 @@ class ScopedServiceRegistryProvider(
         provider: T,
         priority: Int,
     ): ServiceRegistration<T> {
-        val wrapped = ScopedRegistration(delegate.register(type, provider, priority))
-        registrations.add(wrapped)
+        check(!closed) { "ServiceRegistry scope is already closed" }
+        val raw = delegate.register(type, provider, priority)
+        val wrapped = ScopedRegistration(raw)
+        val shouldUnregister = synchronized(registrations) {
+            if (closed) {
+                true
+            } else {
+                registrations.add(wrapped)
+                false
+            }
+        }
+        if (shouldUnregister) {
+            raw.unregister()
+            throw IllegalStateException("ServiceRegistry scope is already closed")
+        }
         return wrapped
     }
 
@@ -49,6 +65,8 @@ class ScopedServiceRegistryProvider(
 
     override fun close() {
         val snapshot = synchronized(registrations) {
+            if (closed) return
+            closed = true
             registrations.toList().asReversed().also { registrations.clear() }
         }
         snapshot.forEach { it.unregister() }

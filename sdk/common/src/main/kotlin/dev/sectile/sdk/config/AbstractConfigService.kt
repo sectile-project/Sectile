@@ -166,7 +166,7 @@ abstract class AbstractConfigService : ConfigService {
             var allEqual = true
             val offset = nameLen - extLen
 
-            // same as file.endswith but this technic is used to avoid load kotlin internal classes in bootstrap to save some millis
+            // same as file.endswith but this technic is used to avoid load kotlin internal classes in boot to save some millis
             for (i in 0 until extLen) {
                 if (fileName[offset + i] != extension[i]) {
                     allEqual = false

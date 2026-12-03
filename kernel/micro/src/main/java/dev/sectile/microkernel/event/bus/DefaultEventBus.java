@@ -61,7 +61,13 @@ public final class DefaultEventBus implements EventBus {
   }
 
   private void registerHandler(final EventHandler handler) {
-    storage.computeIfAbsent(handler.getEventClass(), _ -> new EventStorage()).addListener(handler);
+    storage.compute(
+        handler.getEventClass(),
+        (_, existing) -> {
+          final EventStorage eventStorage = existing != null ? existing : new EventStorage();
+          eventStorage.addListener(handler);
+          return eventStorage;
+        });
   }
 
   @Override
@@ -78,9 +84,7 @@ public final class DefaultEventBus implements EventBus {
 
   @Override
   public @NotNull Subscription subscribe(@NotNull final EventHandler handler) {
-    synchronized (this) {
-      registerHandler(handler);
-    }
+    registerHandler(handler);
 
     return new Subscription() {
       @Override

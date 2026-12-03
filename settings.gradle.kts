@@ -29,7 +29,7 @@ include(
     ":sdk:gradle-extension:shared",
     ":sdk:gradle-extension:plugin",
 
-    ":launcher:boostrap",
+    ":launcher:boot",
     ":launcher:debug",
     ":launcher:isolated",
 

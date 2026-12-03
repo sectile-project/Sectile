@@ -1,6 +1,6 @@
 package dev.sectile.microkernel.plugin.scope
 
-import dev.sectile.kernel.plugin.model.PluginId
+import dev.sectile.kernel.plugin.metadata.PluginId
 import dev.sectile.kernel.plugin.scope.PluginScope
 import dev.sectile.kernel.plugin.scope.provider.CloseableDependencyProvider
 import dev.sectile.kernel.plugin.scope.provider.DependencyProvider

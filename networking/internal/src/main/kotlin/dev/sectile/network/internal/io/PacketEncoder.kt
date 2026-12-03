@@ -39,7 +39,6 @@ class PacketEncoder(private val logger: Logger? = null) : MessageToMessageEncode
             return DataSize.INT + DataSize.INT + payloadHint
         }
 
-        fun allocateBuf(size: Int): ByteBuf? = PooledByteBufAllocator.DEFAULT.ioBuffer(size)
         fun allocateBuf(packet: OutboundPacket): ByteBuf? = PooledByteBufAllocator.DEFAULT.ioBuffer(estimatePacketSize(packet))
         fun allocateBuf(packet: OutboundPacket, ctx: ChannelHandlerContext): ByteBuf? = ctx.alloc().ioBuffer(estimatePacketSize(packet))
     }

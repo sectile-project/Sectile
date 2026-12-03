@@ -6,7 +6,9 @@ import dev.sectile.kernel.logger.Logger;
 import dev.sectile.microkernel.event.executor.ListenerMethodHandleExecutor;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -36,6 +38,16 @@ public final class AnnotatedSubscriberLoader {
         continue;
       }
 
+      if (Modifier.isStatic(method.getModifiers())) {
+        logger.warn(
+            "Error trying to load the listener "
+                + method.getName()
+                + " in the class "
+                + sourceClass
+                + ". The method cannot be static");
+        continue;
+      }
+
       if (method.getParameterCount() != 1) {
         logger.warn(
             "Error trying to load the listener "
@@ -59,6 +71,8 @@ public final class AnnotatedSubscriberLoader {
       }
 
       final Class<?> firstParameter = methodHandle.type().parameterType(1);
+      final MethodHandle adaptedHandle =
+          methodHandle.asType(MethodType.methodType(void.class, Object.class, Object.class));
 
       if (listeners.isEmpty()) {
         listeners = new ArrayList<>(methods.length);
@@ -67,7 +81,7 @@ public final class AnnotatedSubscriberLoader {
           new EventHandler(
               firstParameter,
               new ListenerMethodHandleExecutor(
-                  logger, object, listener.ignoreCancelled(), methodHandle),
+                  logger, object, listener.ignoreCancelled(), adaptedHandle),
               listener.phase(),
               listener.priority()));
     }

@@ -1,5 +1,6 @@
 package dev.sectile.kernel.event
 
+import dev.sectile.kernel.event.dispatch.EventDispatcher
 import dev.sectile.kernel.event.handler.EventHandler
 import dev.sectile.kernel.event.handler.ListenerPhase
 

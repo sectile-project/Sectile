@@ -40,7 +40,7 @@ class PluginPropertiesWriter {
             }
 
             if (!bootstrapClassName.isNullOrBlank()) {
-                appendKeyValue("boostrap", bootstrapClassName)
+                appendKeyValue("bootstrap", bootstrapClassName)
             }
         }
 

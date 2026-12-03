@@ -1,9 +1,9 @@
 package dev.sectile.plugin.debug
 
 import dev.sectile.kernel.logger.logger
-import dev.sectile.kernel.plugin.library.LibrariesRequest
-import dev.sectile.kernel.plugin.library.Repository
-import dev.sectile.kernel.plugin.spi.lifecycle.PluginBoostrap
+import dev.sectile.kernel.plugin.metadata.library.LibrariesRequest
+import dev.sectile.kernel.plugin.metadata.library.Repository
+import dev.sectile.kernel.plugin.lifecycle.spi.PluginBoostrap
 import dev.sectile.sdk.plugin.annotation.Bootstrap
 
 @Bootstrap

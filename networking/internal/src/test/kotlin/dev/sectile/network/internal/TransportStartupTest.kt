@@ -1,7 +1,6 @@
 package dev.sectile.network.internal
 
 import dev.sectile.network.internal.config.AuthConfig
-import dev.sectile.network.internal.config.AuthMode
 import dev.sectile.network.internal.config.NetworkConfig
 import dev.sectile.sdk.bundled.config.json.JsonConfigService
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -29,7 +28,7 @@ class TransportStartupTest {
             serverName = "test",
             motd = "test",
             maxPlayers = 10,
-            auth = AuthConfig(AuthMode.INSECURE, null, null, null, null, null),
+            auth = AuthConfig(true, null, null, null, null, null),
         )
 
         // If startup fails, the future fails with the actual exception.

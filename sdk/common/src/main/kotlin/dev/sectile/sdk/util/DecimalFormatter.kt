@@ -9,14 +9,18 @@ object DecimalFormatter {
      * Decimal formatter that uses German locale (comma as decimal separator).
      * Pattern "#.#" ensures at most one decimal digit.
      */
-    private val DECIMAL_FORMAT = DecimalFormat("#.#", DecimalFormatSymbols.getInstance(Locale.GERMANY))
+    private val DECIMAL_FORMAT = ThreadLocal.withInitial {
+        DecimalFormat("#.#", DecimalFormatSymbols.getInstance(Locale.GERMANY))
+    }
 
     /**
      * Currency formatter for long numbers with thousand separators.
      * Uses US locale (comma as thousand separator, no decimal places).
      * Pattern "#,##0" formats numbers like 1,234,567
      */
-    private val LONG_CURRENCY_FORMAT = DecimalFormat("#,##0", DecimalFormatSymbols.getInstance(Locale.US))
+    private val LONG_CURRENCY_FORMAT = ThreadLocal.withInitial {
+        DecimalFormat("#,##0", DecimalFormatSymbols.getInstance(Locale.US))
+    }
 
     /**
      * Formats a long amount with abbreviations (K, M, B, T, Q).
@@ -38,26 +42,32 @@ object DecimalFormatter {
      * formatCurrency(5,000,000,000) → "5B"
      * </pre>
      *
-     * @param amount the amount to format (non-negative recommended)
+     * @param amount the amount to format
      * @return formatted string with appropriate suffix
      */
     fun formatCurrency(amount: Long): String {
-        if (amount < 1000L) {
+        if (amount == Long.MIN_VALUE) {
+            return formatNumber(amount / 1_000_000_000_000_000.0) + 'Q'
+        }
+        val negative = amount < 0L
+        val absAmount = if (negative) -amount else amount
+        if (absAmount < 1000L) {
             return amount.toString()
         }
-        if (amount < 1000000L) {
-            return formatNumber(amount / 1000.0) + 'K'
+        val sign = if (negative) "-" else ""
+        if (absAmount < 1_000_000L) {
+            return sign + formatNumber(absAmount / 1000.0) + 'K'
         }
-        if (amount < 1000000000L) {
-            return formatNumber(amount / 1000000.0) + 'M'
+        if (absAmount < 1_000_000_000L) {
+            return sign + formatNumber(absAmount / 1_000_000.0) + 'M'
         }
-        if (amount < 1000000000000L) {
-            return formatNumber(amount / 1000000000.0) + 'B'
+        if (absAmount < 1_000_000_000_000L) {
+            return sign + formatNumber(absAmount / 1_000_000_000.0) + 'B'
         }
-        if (amount < 1000000000000000L) {
-            return formatNumber(amount / 1000000000000.0) + 'T'
+        if (absAmount < 1_000_000_000_000_000L) {
+            return sign + formatNumber(absAmount / 1_000_000_000_000.0) + 'T'
         }
-        return formatNumber(amount / 1000000000000000.0) + 'Q'
+        return sign + formatNumber(absAmount / 1_000_000_000_000_000.0) + 'Q'
     }
 
     /**
@@ -73,15 +83,14 @@ object DecimalFormatter {
      * </pre>
      *
      * @param amount the amount to format
-     * @return formatted string with thousand separators, or null if formatting fails
+     * @return formatted string with thousand separators
      */
-    fun formatCurrencyLong(amount: Long): String? = LONG_CURRENCY_FORMAT.format(amount)
+    fun formatCurrencyLong(amount: Long): String = LONG_CURRENCY_FORMAT.get().format(amount)
 
     /**
      * Formats a double value with at most one decimal place.
      *
      * <p>Uses German locale formatting where comma (, ) is used as the decimal separator.
-     * Removes trailing ".0" to provide cleaner output.
      *
      * <p>Examples:
      * <pre>
@@ -92,15 +101,7 @@ object DecimalFormatter {
      * </pre>
      *
      * @param value the double value to format
-     * @return formatted string without trailing ".0"
+     * @return formatted string
      */
-    fun formatNumber(value: Double): String {
-        val formatted = DECIMAL_FORMAT.format(value)
-
-        if (formatted.endsWith(".0")) {
-            return formatted.substring(0, formatted.length - 2)
-        }
-
-        return formatted
-    }
+    fun formatNumber(value: Double): String = DECIMAL_FORMAT.get().format(value)
 }

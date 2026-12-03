@@ -100,20 +100,24 @@ class QuicTransport internal constructor(
         val v4 = bindAsync(bootstrap, "0.0.0.0", port).handle { _, err ->
             if (err != null) {
                 logger.warn("Could not bind IPv4: ${err.unwrap().message}")
+                false
             } else {
                 logger.info("listening on IPv4: 0.0.0.0:$port")
+                true
             }
         }
         val v6 = bindAsync(bootstrap, "::0", port).handle { _, err ->
             if (err != null) {
                 logger.warn("Could not bind IPv6 (might be covered by dual-stack OS): ${err.unwrap().message}")
+                false
             } else {
                 logger.info("listening on IPv6: [::]:$port")
+                true
             }
         }
 
-        return v4.thenCombine(v6) { a, b ->
-            if (a == null && b == null) {
+        return v4.thenCombine(v6) { v4Bound, v6Bound ->
+            if (!v4Bound && !v6Bound) {
                 throw IllegalStateException("Failed to bind on any protocol (IPv4 or IPv6) on port $port")
             }
         }

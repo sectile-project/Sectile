@@ -2,7 +2,6 @@ package dev.sectile.engine.internal.registry
 
 import dev.sectile.engine.api.world.World
 import dev.sectile.engine.api.world.WorldRegistry
-import java.util.Locale.getDefault
 import java.util.concurrent.CopyOnWriteArraySet
 
 object InternalWorldRegistry : WorldRegistry {
@@ -34,11 +33,10 @@ object InternalWorldRegistry : WorldRegistry {
     override fun byName(name: String): World? {
         var found: World? = null
         var delta = Int.MAX_VALUE
-        val lowerName = name.lowercase(getDefault())
 
         for (world in WORLDS) {
-            if (world.name.lowercase(getDefault()).startsWith(lowerName)) {
-                val curDelta = world.name.length - lowerName.length
+            if (world.name.startsWith(name, ignoreCase = true)) {
+                val curDelta = world.name.length - name.length
                 if (curDelta < delta) {
                     found = world
                     delta = curDelta

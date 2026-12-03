@@ -20,16 +20,49 @@ class ScopedCommandRegistryProvider(
     private val registrations: MutableList<CommandRegistration> =
         Collections.synchronizedList(mutableListOf())
 
+    @Volatile
+    private var closed = false
+
     override val all: Collection<Command>
         get() = delegate.all
 
     override fun register(command: Command): CommandRegistration {
-        val wrapped = ScopedRegistration(delegate.register(command))
-        registrations.add(wrapped)
+        check(!closed) { "CommandRegistry scope is already closed" }
+        val raw = delegate.register(command)
+        val wrapped = ScopedRegistration(raw)
+        val shouldUnregister = synchronized(registrations) {
+            if (closed) {
+                true
+            } else {
+                registrations.add(wrapped)
+                false
+            }
+        }
+        if (shouldUnregister) {
+            raw.unregister()
+            throw IllegalStateException("CommandRegistry scope is already closed")
+        }
         return wrapped
     }
 
-    override fun register(vararg commands: Command): List<CommandRegistration> = delegate.register(*commands).map { ScopedRegistration(it) }.also { registrations.addAll(it) }
+    override fun register(vararg commands: Command): List<CommandRegistration> {
+        check(!closed) { "CommandRegistry scope is already closed" }
+        val rawList = delegate.register(*commands)
+        val wrappedList = rawList.map { ScopedRegistration(it) }
+        val shouldUnregister = synchronized(registrations) {
+            if (closed) {
+                true
+            } else {
+                registrations.addAll(wrappedList)
+                false
+            }
+        }
+        if (shouldUnregister) {
+            rawList.forEach { it.unregister() }
+            throw IllegalStateException("CommandRegistry scope is already closed")
+        }
+        return wrappedList
+    }
 
     override fun unregister(name: String): Boolean {
         val target = synchronized(registrations) {
@@ -81,6 +114,8 @@ class ScopedCommandRegistryProvider(
 
     override fun close() {
         val snapshot = synchronized(registrations) {
+            if (closed) return
+            closed = true
             registrations.toList().also { registrations.clear() }
         }
         snapshot.forEach { it.unregister() }

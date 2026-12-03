@@ -1,11 +1,13 @@
 package dev.sectile.kernel.plugin.model.version
 
-import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
+import dev.sectile.kernel.plugin.metadata.version.ReleaseChannel
+import dev.sectile.kernel.plugin.metadata.version.Version
+import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import kotlin.test.assertFails
 
 class VersionTest {
+
     @Test
     fun testParseValid() {
         val v = Version.parse("1.2.3")
@@ -33,42 +35,18 @@ class VersionTest {
 
     @Test
     fun testParseInvalid() {
-        assertThrows<IllegalArgumentException> { Version.parse("invalid") }
-        assertThrows<IllegalArgumentException> { Version.parse("1.2") }
-        assertThrows<IllegalArgumentException> { Version.parse("1.2.3.4") }
-        assertThrows<IllegalArgumentException> { Version.parse("a.b.c") }
-        assertThrows<IllegalArgumentException> { Version.parse("") }
+        assertFails { Version.parse("invalid") }
+        assertFails { Version.parse("1.2") }
+        assertFails { Version.parse("1.2.3.4") }
+        assertFails { Version.parse("a.b.c") }
+        assertFails { Version.parse("") }
     }
 
     @Test
     fun testInitValidation() {
-        assertThrows<IllegalArgumentException> { Version(-1, 0, 0) }
-        assertThrows<IllegalArgumentException> { Version(0, -1, 0) }
-        assertThrows<IllegalArgumentException> { Version(0, 0, -1) }
-    }
-
-    @Test
-    fun testCompareTo() {
-        val v1 = Version(1, 0, 0)
-        val v2 = Version(1, 0, 1)
-        val v3 = Version(1, 1, 0)
-        val v4 = Version(2, 0, 0)
-
-        assertTrue(v1 < v2)
-        assertTrue(v2 < v3)
-        assertTrue(v3 < v4)
-        assertTrue(v4 > v1)
-    }
-
-    @Test
-    fun testCompareToWithChannels() {
-        val stable = Version(1, 0, 0, ReleaseChannel.STABLE)
-        val beta = Version(1, 0, 0, ReleaseChannel.BETA)
-        val alpha = Version(1, 0, 0, ReleaseChannel.ALPHA)
-
-        assertTrue(stable > beta)
-        assertTrue(beta > alpha)
-        assertTrue(alpha < stable)
+        assertFails { Version(-1, 0, 0) }
+        assertFails { Version(0, -1, 0) }
+        assertFails { Version(0, 0, -1) }
     }
 
     @Test

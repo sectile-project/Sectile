@@ -15,12 +15,27 @@ class ScopedWorldRegistryProvider(
 
     private val worlds: MutableSet<World> = Collections.synchronizedSet(linkedSetOf())
 
+    @Volatile
+    private var closed = false
+
     override val default: World?
         get() = delegate.default
 
     override fun register(world: World) {
+        check(!closed) { "WorldRegistry scope is already closed" }
         delegate.register(world)
-        worlds.add(world)
+        val shouldUnregister = synchronized(worlds) {
+            if (closed) {
+                true
+            } else {
+                worlds.add(world)
+                false
+            }
+        }
+        if (shouldUnregister) {
+            delegate.unregister(world)
+            throw IllegalStateException("WorldRegistry scope is already closed")
+        }
     }
 
     override fun unregister(world: World) {
@@ -43,6 +58,8 @@ class ScopedWorldRegistryProvider(
 
     override fun close() {
         val snapshot = synchronized(worlds) {
+            if (closed) return
+            closed = true
             worlds.toList().also { worlds.clear() }
         }
         snapshot.forEach(delegate::unregister)
