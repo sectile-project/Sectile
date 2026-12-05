@@ -29,6 +29,8 @@
             <option value="$PROJECT_DIR$/engine/api" />
             <option value="$PROJECT_DIR$/engine/chat" />
             <option value="$PROJECT_DIR$/engine/command" />
+            <option value="$PROJECT_DIR$/engine/command/boot" />
+            <option value="$PROJECT_DIR$/engine/command/internal" />
             <option value="$PROJECT_DIR$/engine/internal" />
             <option value="$PROJECT_DIR$/engine/world" />
             <option value="$PROJECT_DIR$/example-plugins" />

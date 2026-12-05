@@ -7,11 +7,9 @@ import dev.sectile.engine.chat.component.Message
 import dev.sectile.sdk.command.command
 
 fun stopCommand(console: Console?) = command("stop") {
+    permission("stop.server")
+    noPermission { sender -> Message("You need be operator to stop the server", Color.RED).sendTo(sender) }
     executes { sender, _ ->
-        if (!sender.hasPermission("stop.server")) {
-            Message("You need be operator to stop the server", Color.RED).sendTo(sender)
-            return@executes
-        }
         console?.stop()
         sender.receiveMessage("Stopping server...")
     }
@@ -63,7 +61,7 @@ fun helpCommand() = command("help", "Display help command") {
 }
 
 fun whereAmICommand() = command("whereami", "Show your current world and position.") {
-    executesPlayer { player, _ ->
+    executesPlayer({ it.receiveMessage("Only players can execute this command.") }) { player, _ ->
         player.receiveMessage(
             "World: ${player.world.id} | Position: %.2f, %.2f, %.2f".format(player.x, player.y, player.z),
         )

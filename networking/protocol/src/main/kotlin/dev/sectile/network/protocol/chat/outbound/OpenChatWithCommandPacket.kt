@@ -6,6 +6,9 @@ import dev.sectile.network.api.packet.PacketDefinition
 import dev.sectile.network.protocol.DataSize
 import dev.sectile.network.protocol.ProtocolPacketTable
 
+private const val VARIABLE_BLOCK_START = 1
+private const val MAX_COMMAND_LENGTH = DataSize.MAX_STRING_LENGTH
+
 class OpenChatWithCommandPacket(
     var command: String? = null,
 ) : OutboundPacket {
@@ -23,10 +26,4 @@ class OpenChatWithCommandPacket(
     }
 
     override fun size(): Int = VARIABLE_BLOCK_START + (command?.let(DataSize::varStringSize) ?: 0)
-
-    companion object {
-        const val FIXED_BLOCK_SIZE: Int = 1
-        const val VARIABLE_BLOCK_START: Int = 1
-        const val MAX_COMMAND_LENGTH: Int = DataSize.MAX_STRING_LENGTH
-    }
 }

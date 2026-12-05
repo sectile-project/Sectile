@@ -39,7 +39,8 @@ include(
     ":engine:api",
     ":engine:internal",
     ":engine:world",
-    ":engine:command"
+    ":engine:command:internal",
+    ":engine:command:boot"
 )
 
 file("example-plugins").listFiles()?.forEach { pluginDir ->

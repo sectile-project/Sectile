@@ -14,6 +14,7 @@ class MinimalConsole(
 
     override fun run() {
         val input = BufferedReader(InputStreamReader(System.`in`))
+
         while (run) {
             System.out.flush()
             val line = input.readLine()?.trim() ?: break // null = EOF (Ctrl+D / Ctrl+Z)

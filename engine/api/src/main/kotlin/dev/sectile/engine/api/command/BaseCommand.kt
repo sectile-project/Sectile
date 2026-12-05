@@ -4,6 +4,12 @@ import dev.sectile.engine.api.command.argument.CommandArg
 import dev.sectile.engine.api.command.argument.CommandFlag
 import dev.sectile.engine.api.command.argument.TabContext
 
+/**
+ * Convenience [Command] with builder-style helpers ([arg], [flag], [subcommand], [aliases]).
+ *
+ * Not thread-safe: configure it fully before registering. Flag and subcommand names are
+ * case-insensitive and must be unique per command ([IllegalArgumentException] otherwise).
+ */
 abstract class BaseCommand(
     final override val name: String,
     override var description: String? = null,

@@ -17,5 +17,6 @@ dependencies {
     implementation(project(":engine:chat"))
     implementation(project(":engine:internal"))
     implementation(project(":engine:world"))
-    implementation(project(":engine:command"))
+    implementation(project(":engine:command:internal"))
+    implementation(project(":engine:command:boot"))
 }

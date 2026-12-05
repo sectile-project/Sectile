@@ -58,7 +58,7 @@ object NetworkAuth {
 
     private val schedulerLazy = lazy {
         Executors.newSingleThreadScheduledExecutor { runnable ->
-            val thread = Thread(runnable, "AuthRefresh")
+            val thread = Thread(runnable, "Network-refresh-credentials")
             thread.isDaemon = true
             thread
         }

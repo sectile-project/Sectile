@@ -1,14 +1,13 @@
 package dev.sectile.boot.terminal.config;
 
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 public final class Ansi {
   public static final String RESET = "\u001B[0m";
   public static final String CLEAR_LINE = "\u001B[K";
   public static final String CLEAR_BELOW = "\u001B[J";
 
-  private static final Pattern ANSI_PATTERN = Pattern.compile("\u001B\\[[;\\d]*[ -/]*[@-~]");
+  private static final char ESC = '\u001B';
 
   /**
    * Detected once: 24-bit color everywhere except macOS Terminal.app (unless it advertises
@@ -29,12 +28,52 @@ public final class Ansi {
     int b = rgb & 0xFF;
     String style = bold ? "1;" : "";
     return TRUE_COLOR
-        ? "\u001B[" + style + "38;2;" + r + ";" + g + ";" + b + "m"
-        : "\u001B[" + style + "38;5;" + rgbToAnsi256(r, g, b) + "m";
+      ? "\u001B[" + style + "38;2;" + r + ";" + g + ";" + b + "m"
+      : "\u001B[" + style + "38;5;" + rgbToAnsi256(r, g, b) + "m";
   }
 
+  /** Length of {@code text} ignoring CSI escape sequences ({@code ESC [ params inter final}). */
   public static int visibleLength(String text) {
-    return ANSI_PATTERN.matcher(text).replaceAll("").length();
+    int n = text.length();
+    int count = 0;
+    int i = 0;
+    while (i < n) {
+      if (text.charAt(i) == ESC) {
+        int end = csiEnd(text, i, n);
+        if (end > 0) {
+          i = end;
+          continue;
+        }
+      }
+      count++;
+      i++;
+    }
+    return count;
+  }
+
+  /**
+   * Returns the index right after the CSI sequence starting at {@code start}, or -1 if there is no
+   * well-formed sequence there. Grammar: ESC '[' [0-9;]* [ -/]* [@-~]
+   */
+  private static int csiEnd(String s, int start, int n) {
+    int j = start + 1;
+    if (j >= n || s.charAt(j) != '[') return -1;
+    j++;
+    while (j < n) { // parameter bytes: digits and ';'
+      char c = s.charAt(j);
+      if ((c >= '0' && c <= '9') || c == ';') j++;
+      else break;
+    }
+    while (j < n) { // intermediate bytes: 0x20-0x2F
+      char c = s.charAt(j);
+      if (c >= ' ' && c <= '/') j++;
+      else break;
+    }
+    if (j < n) { // final byte: 0x40-0x7E
+      char c = s.charAt(j);
+      if (c >= '@' && c <= '~') return j + 1;
+    }
+    return -1;
   }
 
   private static boolean detectTrueColor() {

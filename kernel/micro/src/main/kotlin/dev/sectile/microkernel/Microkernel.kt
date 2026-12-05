@@ -53,7 +53,7 @@ class Microkernel private constructor(
                 logger,
                 catalog.entries,
             ) { entry, state ->
-                handlePluginTransition(entry, state, eventBus, logger)
+                handlePluginTransition(entry, state, eventBus)
             }
 
             KernelPluginScopeFactory.registerDefaultProviders(

@@ -14,7 +14,7 @@ fun authCommand(): Command = command("auth", "Manage Hytale server authenticatio
     val loginInProgress = AtomicBoolean(false)
 
     subcommand("login", "Authenticate the server with Hytale.") {
-        executesConsole("Only the console can authenticate the server.") { sender, _ ->
+        executesConsole({ it.receiveMessage("Only the console can authenticate the server.") }) { sender, _ ->
             if (!loginInProgress.compareAndSet(false, true)) {
                 sender.receiveMessage("Authentication is already in progress.")
                 return@executesConsole
@@ -39,7 +39,7 @@ fun authCommand(): Command = command("auth", "Manage Hytale server authenticatio
     }
 
     subcommand("status", "Show current authentication status.") {
-        executesConsole("Only the console can inspect server authentication.") { sender, _ ->
+        executesConsole({ it.receiveMessage("Only the console can inspect server authentication.") }) { sender, _ ->
             if (NetworkAuth.isAuthenticated) {
                 val cached = ServerAuthenticator.load()
                 val profile = cached?.profileName ?: "unknown"

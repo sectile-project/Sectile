@@ -7,6 +7,8 @@ import dev.sectile.network.api.packet.PacketDefinition
 import dev.sectile.network.protocol.DataSize
 import dev.sectile.network.protocol.ProtocolPacketTable
 
+private const val VARIABLE_BLOCK_START = 9
+
 class ArgValuesRequestPacket(
     var argTypeId: String? = null,
     var partial: String? = null,
@@ -26,9 +28,5 @@ class ArgValuesRequestPacket(
         partial = buf.readSlot(base + 5, varBlockStart, nullBits and 0x02 != 0, "Partial") {
             buf.readVarString(DataSize.MAX_STRING_LENGTH, "Partial")
         }
-    }
-
-    companion object {
-        const val VARIABLE_BLOCK_START: Int = 9
     }
 }

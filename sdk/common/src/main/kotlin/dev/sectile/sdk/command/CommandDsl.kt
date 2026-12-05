@@ -3,6 +3,7 @@ package dev.sectile.sdk.command
 import dev.sectile.engine.api.Engine
 import dev.sectile.engine.api.command.BaseCommand
 import dev.sectile.engine.api.command.Command
+import dev.sectile.engine.api.command.CommandFailure
 import dev.sectile.engine.api.command.CommandRegistration
 import dev.sectile.engine.api.command.CommandRegistry
 import dev.sectile.engine.api.command.CommandSender
@@ -21,6 +22,7 @@ class CommandBuilder(
 ) : BaseCommand(name, description) {
 
     private var executor: ((CommandSender, Arguments) -> Unit)? = null
+    private var failureHandler: ((CommandSender, CommandFailure.OfCommand) -> Boolean)? = null
 
     override val hasExecutor: Boolean
         get() = executor != null
@@ -33,27 +35,69 @@ class CommandBuilder(
         executor?.invoke(sender, args)
     }
 
+    override fun onFailure(sender: CommandSender, failure: CommandFailure.OfCommand): Boolean = failureHandler?.invoke(sender, failure) ?: false
+
+    /**
+     * Handles every failure of this command and of subcommands that did not handle it.
+     * Return `false` to let the parent command / server-wide handler react.
+     */
+    fun onFailure(block: (CommandSender, CommandFailure.OfCommand) -> Boolean) {
+        failureHandler = block
+    }
+
+    /** Reacts when the sender lacks the permission of this command or of a subcommand. */
+    fun noPermission(block: (CommandSender) -> Unit) = on<CommandFailure.PermissionDenied> { sender, _ -> block(sender) }
+
+    /** Reacts to bad arguments; the failure carries the typed path and an optional developer-facing detail. */
+    fun invalidUsage(block: (CommandSender, CommandFailure.InvalidUsage) -> Unit) = on(block)
+
+    /** Reacts to `--help` or to running a parent command without a subcommand. */
+    fun help(block: (CommandSender, CommandFailure.HelpRequested) -> Unit) = on(block)
+
+    /** Handles failures of type [F] only; other failure types keep their previous handler. */
+    inline fun <reified F : CommandFailure.OfCommand> on(noinline block: (CommandSender, F) -> Unit) {
+        chainFailureHandler(F::class.java, block)
+    }
+
+    @PublishedApi
+    internal fun <F : CommandFailure.OfCommand> chainFailureHandler(
+        type: Class<F>,
+        block: (CommandSender, F) -> Unit,
+    ) {
+        val previous = failureHandler
+        failureHandler = { sender, failure ->
+            if (type.isInstance(failure)) {
+                block(sender, type.cast(failure))
+                true
+            } else {
+                previous?.invoke(sender, failure) ?: false
+            }
+        }
+    }
+
+    /** Runs [block] only for players; any other sender goes to [reject]. */
     fun executesPlayer(
-        rejectMessage: String = "Only players can execute this command.",
+        reject: (CommandSender) -> Unit = {},
         block: (Player, Arguments) -> Unit,
     ) {
         executes { sender, args ->
             val player = sender as? Player
             if (player == null) {
-                sender.receiveMessage(rejectMessage)
+                reject(sender)
             } else {
                 block(player, args)
             }
         }
     }
 
+    /** Runs [block] only for non-player senders (console); players go to [reject]. */
     fun executesConsole(
-        rejectMessage: String = "Only the console can execute this command.",
+        reject: (CommandSender) -> Unit = {},
         block: (CommandSender, Arguments) -> Unit,
     ) {
         executes { sender, args ->
             if (sender is Player) {
-                sender.receiveMessage(rejectMessage)
+                reject(sender)
             } else {
                 block(sender, args)
             }

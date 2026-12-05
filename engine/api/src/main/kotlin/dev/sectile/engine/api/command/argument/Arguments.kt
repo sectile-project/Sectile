@@ -6,6 +6,14 @@ import dev.sectile.engine.api.world.World
 import java.util.Locale
 import java.util.UUID
 
+/**
+ * Positional tokens and flags of one command invocation, read with a cursor (`next*`).
+ *
+ * Not thread-safe: an instance belongs to a single execution.
+ *
+ * @param flags flag names and aliases, lowercase and without dashes (the engine normalizes them at
+ *   parse time, so [hasFlag] is a set lookup).
+ */
 class Arguments(
     val tokens: List<String>,
     private val flags: Set<String> = emptySet(),
@@ -29,11 +37,12 @@ class Arguments(
 
     fun isValidIndex(idx: Int): Boolean = idx in tokens.indices
 
+    /** True if any of [name] or [aliases] was passed; case-insensitive, leading dashes optional. */
     fun hasFlag(name: String, vararg aliases: String): Boolean {
         if (flags.isEmpty()) return false
-        if (containsFlag(name)) return true
+        if (normalizeFlag(name) in flags) return true
         for (alias in aliases) {
-            if (containsFlag(alias)) return true
+            if (normalizeFlag(alias) in flags) return true
         }
         return false
     }
@@ -66,7 +75,14 @@ class Arguments(
 
     fun nextDouble(default: Double): Double = nextDouble() ?: default
 
-    fun nextUuid(): UUID? = nextString()?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+    fun nextUuid(): UUID? {
+        val raw = nextString() ?: return null
+        return try {
+            UUID.fromString(raw)
+        } catch (ignored: IllegalArgumentException) {
+            null
+        }
+    }
 
     fun nextPlayer(): Player? = nextString()?.let(Engine.players::byName)
 
@@ -87,15 +103,9 @@ class Arguments(
         return constants.firstOrNull { it.name.equals(raw, ignoreCase = true) }
     }
 
-    private fun containsFlag(raw: String): Boolean {
-        val key = stripFlagPrefix(raw)
-        if (key in flags) return true
-        return flags.any { it.equals(key, ignoreCase = true) }
-    }
-
-    private fun stripFlagPrefix(raw: String): String = when {
+    private fun normalizeFlag(raw: String): String = when {
         raw.startsWith("--") -> raw.substring(2)
         raw.startsWith("-") -> raw.substring(1)
         else -> raw
-    }
+    }.lowercase(Locale.ROOT)
 }

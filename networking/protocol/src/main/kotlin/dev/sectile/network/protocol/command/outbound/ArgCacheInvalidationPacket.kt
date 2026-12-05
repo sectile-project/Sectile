@@ -5,7 +5,9 @@ import dev.sectile.network.api.packet.OutboundPacket
 import dev.sectile.network.api.packet.PacketDefinition
 import dev.sectile.network.protocol.DataSize
 import dev.sectile.network.protocol.ProtocolPacketTable
-import dev.sectile.network.protocol.command.structures.checkCommandArrayBounds
+import dev.sectile.network.protocol.shared.checkCommandArrayBounds
+
+private const val VARIABLE_BLOCK_START = 1
 
 class ArgCacheInvalidationPacket(
     var argTypeIds: List<String>? = null,
@@ -26,8 +28,4 @@ class ArgCacheInvalidationPacket(
     }
 
     override fun size(): Int = VARIABLE_BLOCK_START + (argTypeIds?.let(DataSize::stringListSize) ?: 0)
-
-    companion object {
-        const val VARIABLE_BLOCK_START: Int = 1
-    }
 }

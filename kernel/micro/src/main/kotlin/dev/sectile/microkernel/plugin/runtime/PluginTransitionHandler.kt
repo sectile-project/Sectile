@@ -17,14 +17,12 @@ internal fun handlePluginTransition(
     entry: PluginEntry,
     state: PluginState,
     eventBus: EventBus,
-    logger: Logger,
 ) {
-    // 1. Flush and detach startup logger buffer before notifying external listeners.
+    // Flush and detach startup logger buffer before notifying external listeners.
     if (state == PluginState.ENABLED || state == PluginState.FAILED || state == PluginState.DISABLED) {
         flushPluginStartupLogger(entry)
     }
 
-    // 2. Publish public lifecycle event on the EventBus.
     val event = when (state) {
         PluginState.LOADED -> PluginLoadedEvent(entry.metadata)
         PluginState.ENABLED -> PluginEnabledEvent(entry.metadata)
@@ -33,11 +31,7 @@ internal fun handlePluginTransition(
         else -> null
     } ?: return
 
-    runCatching {
-        eventBus.publish(event)
-    }.onFailure { error ->
-        logger.error("Failed to publish ${event::class.java.simpleName} for plugin ${entry.id}.", error)
-    }
+    eventBus.publish(event)
 }
 
 private fun flushPluginStartupLogger(entry: PluginEntry) {
